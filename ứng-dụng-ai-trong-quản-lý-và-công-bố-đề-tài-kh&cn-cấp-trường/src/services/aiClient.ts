@@ -67,6 +67,9 @@ export async function getLatestAIAnalysis(
     return null;
   }
   const token = getStoredToken();
+  if (!token) {
+    return null;
+  }
   const params = new URLSearchParams({ taskType });
   if (targetId) {
     params.set('targetId', targetId);
