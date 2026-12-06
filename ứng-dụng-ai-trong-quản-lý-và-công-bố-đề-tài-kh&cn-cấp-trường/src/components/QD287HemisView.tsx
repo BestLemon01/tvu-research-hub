@@ -6,7 +6,7 @@ import type {
   SimulatedAccount,
 } from '../types/academic';
 import { calculateQD287Hours, QD287_BASE_HOURS } from '../utils/qd287Calculator';
-import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
+import { getLatestAIAnalysis, runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { apiClient } from '../services/apiClient';
 import { AIReportPanel } from './AIReportPanel';
 import { AttachmentListPanel } from './AttachmentListPanel';
@@ -63,8 +63,23 @@ export function QD287HemisView({
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    return () => abortRef.current?.abort();
-  }, []);
+    abortRef.current?.abort();
+    setAiResult(null);
+    setAiError(null);
+    if (activeAccount.role === 'journal_manager') {
+      return () => abortRef.current?.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    void getLatestAIAnalysis('qd287_hemis', undefined, controller.signal)
+      .then((latest) => {
+        if (latest && !controller.signal.aborted) {
+          setAiResult(latest);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [activeAccount.username, activeAccount.role]);
 
   useEffect(() => {
     if (activeAccount.role === 'pi') {

@@ -10,6 +10,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserPlus,
 } from 'lucide-react';
 import {
@@ -839,40 +840,60 @@ export function JournalModuleView({
                                 <span className="text-emerald-700 font-medium">Độc lập (Hợp lệ)</span>
                               )}
                             </td>
-                            <td className="py-2 px-3 text-right">
+                            <td className="py-2 px-3 text-right whitespace-nowrap">
                               {activeAccount.permissions.canAssignReviewers ? (
-                                <button
-                                  type="button"
-                                  disabled={alreadyAssigned || lockedByStep || coi.level === 'HARD' || busyAction !== null}
-                                  onClick={() => {
-                                    if (coi.level === 'HIGH') {
-                                      setPendingCoiReviewer({
-                                        rev,
-                                        warning: coi.text || 'Cảnh báo xung đột lợi ích cùng đơn vị.',
-                                      });
-                                      return;
-                                    }
-                                    void runBusy(`rev-${rev.id}`, () =>
-                                      onAssignReviewer(selectedMs.id, rev.id, false),
-                                    );
-                                  }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
-                                >
-                                  <UserPlus className="w-3 h-3" />
-                                  <span>
-                                    {busyAction === `rev-${rev.id}`
-                                      ? 'Đang mời...'
-                                      : alreadyAssigned
-                                        ? 'Đã mời'
-                                        : lockedByStep
-                                          ? 'Đã khóa (B10+)'
-                                          : coi.level === 'HARD'
-                                            ? 'Bị chặn COI'
-                                            : coi.level === 'HIGH'
-                                              ? 'Cảnh báo COI...'
-                                              : 'Mời phản biện'}
-                                  </span>
-                                </button>
+                                <div className="inline-flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={alreadyAssigned || lockedByStep || coi.level === 'HARD' || busyAction !== null}
+                                    onClick={() => {
+                                      if (coi.level === 'HIGH') {
+                                        setPendingCoiReviewer({
+                                          rev,
+                                          warning: coi.text || 'Cảnh báo xung đột lợi ích cùng đơn vị.',
+                                        });
+                                        return;
+                                      }
+                                      void runBusy(`rev-${rev.id}`, () =>
+                                        onAssignReviewer(selectedMs.id, rev.id, false),
+                                      );
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+                                  >
+                                    <UserPlus className="w-3 h-3" />
+                                    <span>
+                                      {busyAction === `rev-${rev.id}`
+                                        ? 'Đang mời...'
+                                        : alreadyAssigned
+                                          ? 'Đã mời'
+                                          : lockedByStep
+                                            ? 'Đã khóa (B10+)'
+                                            : coi.level === 'HARD'
+                                              ? 'Bị chặn COI'
+                                              : coi.level === 'HIGH'
+                                                ? 'Cảnh báo COI...'
+                                                : 'Mời phản biện'}
+                                    </span>
+                                  </button>
+                                  {onDeleteReviewer && (
+                                    <button
+                                      type="button"
+                                      disabled={rev.activeReviews > 0 || alreadyAssigned || busyAction !== null}
+                                      onClick={() =>
+                                        void runBusy(`del-rev-${rev.id}`, () => onDeleteReviewer(rev.id))
+                                      }
+                                      title={
+                                        rev.activeReviews > 0 || alreadyAssigned
+                                          ? 'Không thể xóa chuyên gia đang được phân công phản biện'
+                                          : 'Xóa chuyên gia khỏi CSDL'
+                                      }
+                                      className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 disabled:opacity-40 whitespace-nowrap"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      <span>{busyAction === `del-rev-${rev.id}` ? 'Đang xóa...' : 'Xóa'}</span>
+                                    </button>
+                                  )}
+                                </div>
                               ) : (
                                 <span className="text-slate-500">
                                   {alreadyAssigned ? 'Đã phân công' : 'Chỉ xem'}

@@ -131,7 +131,6 @@ export default function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedManuscriptId, setSelectedManuscriptId] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [realtimeConnected, setRealtimeConnected] = useState(false);
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
   const [currentPw, setCurrentPw] = useState('');
@@ -162,7 +161,6 @@ export default function App() {
     setAiProposals([]);
     setSelectedProjectId('');
     setSelectedManuscriptId('');
-    setRealtimeConnected(false);
     realtimeConnectedRef.current = false;
     setPwModalOpen(false);
     setCurrentPw('');
@@ -270,7 +268,6 @@ export default function App() {
 
   useEffect(() => {
     if (!activeAccount) {
-      setRealtimeConnected(false);
       realtimeConnectedRef.current = false;
       return;
     }
@@ -282,13 +279,12 @@ export default function App() {
         }
         if (evt.actor && evt.actor !== activeAccount.username) {
           showToast(
-            `[Realtime] ${evt.actor} cập nhật ${evt.recordCode || evt.module || 'dữ liệu'}: ${evt.summary || 'Đã đồng bộ'}.`,
+            `${evt.actor} vừa cập nhật ${evt.recordCode || evt.module || 'dữ liệu'}: ${evt.summary || 'Đã đồng bộ'}.`,
           );
         }
       },
       (connected) => {
         realtimeConnectedRef.current = connected;
-        setRealtimeConnected(connected);
       },
     );
     const onFocus = () => {
@@ -729,15 +725,6 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            {realtimeConnected && (
-              <div
-                className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-medium text-emerald-800"
-                title="Đang kết nối đồng bộ thời gian thực (SSE)"
-              >
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                <span>Realtime</span>
-              </div>
-            )}
             {health?.aiModel && (
               <div
                 className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700"

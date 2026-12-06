@@ -83,6 +83,9 @@ export function ExecutiveDashboardView({
   const totalOutputs = dashboardSummary?.totalOutputs ?? outputs.length;
 
   useEffect(() => {
+    abortRef.current?.abort();
+    setAiResult(null);
+    setAiError(null);
     if (!activeAccount.permissions.canRunExecutiveAI) {
       return () => {
         abortRef.current?.abort();
@@ -100,7 +103,7 @@ export function ExecutiveDashboardView({
     return () => {
       controller.abort();
     };
-  }, [activeAccount.permissions.canRunExecutiveAI]);
+  }, [activeAccount.username, activeAccount.permissions.canRunExecutiveAI]);
 
   const handleRunExecutiveBrief = async () => {
     abortRef.current?.abort();

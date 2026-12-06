@@ -377,12 +377,21 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
     }
 
     private String buildAuthoritativeExecSnapshot(DashboardSummaryResponse summary) {
+        long activeProjects = summary.getProjectsByStage().values().stream()
+                .mapToLong(Long::longValue)
+                .sum();
+        long closedProjects = Math.max(0, summary.getTotalProjects() - activeProjects);
         StringBuilder sb = new StringBuilder();
         sb.append("THỐNG KÊ TRỰC TIẾP TỪ CSDL MÁY CHỦ (NGÀY ").append(java.time.LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh"))).append("):\n");
         sb.append("- Tổng đề tài QĐ 402: ").append(summary.getTotalProjects())
-                .append(" (Quá hạn / <=10 ngày: ").append(summary.getOverdueOrSoonProjectsCount()).append(")\n");
+                .append(" (Đang xử lý: ").append(activeProjects)
+                .append(", Đã đóng [Từ chối / Đã rút]: ").append(closedProjects)
+                .append(", Quá hạn / <=10 ngày: ").append(summary.getOverdueOrSoonProjectsCount()).append(")\n");
         summary.getProjectsByStage().forEach((stage, count) ->
                 sb.append("  + ").append(stage).append(": ").append(count).append("\n"));
+        if (closedProjects > 0) {
+            sb.append("  + Đã đóng (Từ chối / Đã rút): ").append(closedProjects).append("\n");
+        }
         summary.getOverdueOrSoonProjects().forEach(p ->
                 sb.append("  ! Rủi ro đề tài ").append(p.getCode()).append(" (").append(p.getStage())
                         .append("): còn ").append(p.getDaysUntilDeadline()).append(" ngày\n"));
