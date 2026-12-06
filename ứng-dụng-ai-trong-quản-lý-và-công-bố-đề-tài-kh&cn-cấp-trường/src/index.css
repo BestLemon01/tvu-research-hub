@@ -7,15 +7,30 @@
 }
 
 :root {
-  --g-main: #F4F3EF;
+  /* Brand scale from #3a82d8 (pastel 50-300, solid 400-900) */
+  --brand-50: #EEF5FC;
+  --brand-100: #DCEAF8;
+  --brand-200: #BFD8F2;
+  --brand-300: #93BDE9;
+  --brand-400: #5F9EE0;
+  --brand-500: #3A82D8;
+  --brand-600: #2B6EC0;
+  --brand-700: #23589B;
+  --brand-800: #1E4676;
+  --brand-900: #17365A;
+
+  /* Danger stays red for semantic errors/overdue only */
+
+  --g-main: #EAF1F9;
   --g-surface: #FFFFFF;
-  --g-alt: #EAE8E1;
-  --ink: #171715;
-  --muted: #5C5A54;
-  --line: rgba(23, 23, 21, 0.12);
-  --line-strong: rgba(23, 23, 21, 0.20);
-  --action: #1B44B8;
-  --action-hover: #143490;
+  --g-alt: #DCE7F3;
+  --ink: #16202E;
+  --muted: #566173;
+  --line: rgba(22, 32, 46, 0.12);
+  --line-strong: rgba(22, 32, 46, 0.20);
+  /* #3a82d8 is 3.9:1 on white; buttons/links use 600 for >= 4.5:1 text contrast */
+  --action: var(--brand-600);
+  --action-hover: var(--brand-700);
   --danger-ink: #9E2A2B;
   --display-weight: 400;
   --r-lg: 12px;
@@ -58,11 +73,6 @@
     color: var(--ink);
   }
 
-  #workspace-main :is(h1, h2, h3, h4) {
-    font-weight: 700;
-    text-transform: uppercase;
-  }
-
   button, a, select, input, textarea {
     transition-property: color, background-color, border-color, transform, opacity;
     transition-duration: 160ms;
@@ -70,7 +80,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--action);
+    outline: 2px solid var(--brand-500);
     outline-offset: 2px;
     transition: none;
   }
@@ -83,6 +93,26 @@
     letter-spacing: -0.022em;
     line-height: 1.14;
     font-optical-sizing: auto;
+  }
+
+  #workspace-main [data-enter]:has(> div > h1),
+  #workspace-main [data-enter]:has(> h1) {
+    position: relative;
+    align-items: center;
+    padding: 14px 20px;
+    border-left: 4px solid var(--brand-500);
+    border-radius: 0;
+    background: linear-gradient(
+      90deg,
+      var(--brand-100) 0%,
+      var(--brand-50) 45%,
+      rgba(238, 245, 252, 0) 85%
+    );
+  }
+
+  #workspace-main h1 {
+    font-weight: 700;
+    text-transform: uppercase;
   }
 
   .tabular-nums {
@@ -273,12 +303,13 @@
   }
 
   .field-input::placeholder {
-    color: rgba(92, 90, 84, 0.72);
+    color: rgba(86, 97, 115, 0.72);
   }
 
   .field-input:focus {
     outline: none;
-    border-color: var(--action);
+    border-color: var(--brand-500);
+    box-shadow: 0 0 0 3px var(--brand-100);
   }
 
   .field-input:disabled {
@@ -296,14 +327,37 @@
   /* Architectural sheet & ledger callouts */
   .ledger-sheet {
     background-color: var(--g-surface);
-    border: 1px solid var(--line);
+    border: 1px solid var(--brand-200);
     border-radius: var(--r-lg);
+    box-shadow: 0 1px 3px rgba(35, 88, 155, 0.08);
+  }
+
+  /* Blue stat tiles */
+  .stat-tile {
+    padding: 16px 18px;
+    border: 1px solid var(--brand-200);
+    border-top: 3px solid var(--brand-500);
+    border-radius: var(--r-lg);
+    background-color: var(--g-surface);
+  }
+
+  /* Solid dark-blue sidebar: re-scope text tokens to white */
+  .app-sidebar {
+    --ink: #FFFFFF;
+    --muted: rgba(255, 255, 255, 0.92);
+    --line: rgba(255, 255, 255, 0.16);
+    --line-strong: rgba(255, 255, 255, 0.28);
+  }
+
+  .app-sidebar .field-input {
+    --ink: #16202E;
+    --line-strong: rgba(22, 32, 46, 0.20);
   }
 
   .callout-ledger {
-    background-color: rgba(234, 232, 225, 0.48);
+    background-color: var(--g-alt);
     border: 1px solid var(--line);
-    border-left: 2px solid var(--ink);
+    border-left: 3px solid var(--ink);
     border-radius: var(--r-sm);
     padding: 12px 16px;
     font-size: 14px;
@@ -312,7 +366,9 @@
   }
 
   .callout-ledger--action {
-    border-left-color: var(--action);
+    background-color: var(--brand-50);
+    border-color: var(--brand-200);
+    border-left-color: var(--brand-500);
   }
 
   .callout-ledger--danger {
@@ -339,7 +395,7 @@
   }
 
   .tab-underline--active {
-    border-bottom-color: var(--ink);
+    border-bottom-color: var(--brand-500);
     color: var(--ink);
     font-weight: 500;
   }
@@ -358,12 +414,12 @@
   }
 
   .status-dot--action {
-    background-color: var(--action);
+    background-color: var(--brand-500);
   }
 
   .status-dot--open {
     background-color: transparent;
-    border: 1.5px solid rgba(23, 23, 21, 0.45);
+    border: 1.5px solid rgba(22, 32, 46, 0.45);
   }
 
   .status-dot--danger {

@@ -660,7 +660,7 @@ export function JournalModuleView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[14px]">
                 <thead>
-                  <tr className="bg-[#F4F3EF]/55 border-b border-[var(--line)] text-[13px] font-medium text-[var(--muted)]">
+                  <tr className="bg-[var(--g-main)]/55 border-b border-[var(--line)] text-[13px] font-medium text-[var(--muted)]">
                     <th className="py-3 px-4 font-medium">Chuyên gia</th>
                     <th className="py-3 px-4 font-medium">Cơ quan &amp; Đơn vị</th>
                     <th className="py-3 px-4 font-medium">Chuyên môn hẹp</th>
@@ -775,7 +775,7 @@ export function JournalModuleView({
           <section className="ledger-sheet overflow-hidden grid grid-cols-1 xl:grid-cols-12 xl:divide-x xl:divide-[var(--line)]">
             {/* Left Queue (4 cols) */}
             <div className="xl:col-span-4 border-b xl:border-b-0 border-[var(--line)] max-h-[560px] xl:max-h-[1100px] overflow-y-auto">
-              <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex items-baseline justify-between">
+              <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex items-baseline justify-between">
                 <h2 className="text-[14px] font-sans font-medium text-[var(--ink)]">
                   Bản thảo đang xử lý ({filteredManuscripts.length})
                 </h2>
@@ -816,7 +816,7 @@ export function JournalModuleView({
                         onClick={() => onSelectManuscript(m.id)}
                         className={`w-full text-left px-5 py-4 block border-l-2 transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#F4F3EF]/85 border-l-[var(--action)]'
+                            ? 'bg-[var(--g-main)]/85 border-l-[var(--action)]'
                             : 'border-l-transparent hover:bg-[var(--g-main)]/50'
                         }`}
                       >

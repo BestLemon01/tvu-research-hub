@@ -425,9 +425,7 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
                 }`}
               >
                 <div>
-                  <div className="font-editorial font-bold uppercase text-[20px] text-[var(--ink)]">
-                    {card.title}
-                  </div>
+                  <div className="font-editorial text-[20px] text-[var(--ink)]">{card.title}</div>
                   <p className="text-[15px] text-[var(--ink)] mt-2 leading-relaxed">{card.desc}</p>
                 </div>
                 <div className="text-[13px] font-medium text-[var(--action)]">
@@ -440,7 +438,7 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
       </section>
 
       <section className="ledger-sheet overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-editorial text-[21px] text-[var(--ink)]">
             Ma trận phân quyền 7 vai trò nghiệp vụ &amp; hệ thống
           </h2>
@@ -469,7 +467,7 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
                   <tr
                     key={row.roleKey}
                     className={
-                      isCurrent ? 'bg-[#1B44B8]/[0.03]' : 'hover:bg-[var(--g-main)]/50'
+                      isCurrent ? 'bg-[var(--brand-500)]/[0.03]' : 'hover:bg-[var(--g-main)]/50'
                     }
                   >
                     <td className="py-3.5 px-4">
@@ -512,7 +510,7 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
               : false;
             return (
               <article key={sec.id} className="ledger-sheet overflow-hidden">
-                <div className="px-6 py-5 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-start justify-between gap-4">
+                <div className="px-6 py-5 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex flex-wrap items-start justify-between gap-4">
                   <div className="max-w-3xl">
                     <div className="flex items-baseline gap-2.5">
                       <span className="font-mono text-[14px] text-[var(--muted)]">

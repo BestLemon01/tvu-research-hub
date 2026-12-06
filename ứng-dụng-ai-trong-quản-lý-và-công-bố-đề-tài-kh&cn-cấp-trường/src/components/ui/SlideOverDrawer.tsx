@@ -37,7 +37,7 @@ export function SlideOverDrawer({
       aria-label={title}
     >
       <div
-        className="fixed inset-0 bg-[#171715]/35"
+        className="fixed inset-0 bg-[var(--ink)]/35"
         onClick={onClose}
         aria-hidden="true"
       />

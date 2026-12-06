@@ -314,7 +314,7 @@ export function AdminConsoleView({ activeAccount, onNotify }: AdminConsoleViewPr
 
         <div className="overflow-x-auto">
           <table className="w-full text-[14px] text-left border-collapse">
-            <thead className="bg-[#F4F3EF]/55 text-[13px] text-[var(--muted)] border-b border-[var(--line)]">
+            <thead className="bg-[var(--g-main)]/55 text-[13px] text-[var(--muted)] border-b border-[var(--line)]">
               <tr>
                 <th className="py-3 px-4 font-medium">Tài khoản</th>
                 <th className="py-3 px-4 font-medium">Họ tên &amp; Đơn vị</th>

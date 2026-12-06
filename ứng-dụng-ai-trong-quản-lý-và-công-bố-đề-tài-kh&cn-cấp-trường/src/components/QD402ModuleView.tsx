@@ -616,7 +616,7 @@ export function QD402ModuleView({
       <section className="ledger-sheet overflow-hidden grid grid-cols-1 xl:grid-cols-12 xl:divide-x xl:divide-[var(--line)]">
         {/* Left Queue (4 cols) */}
         <div className="xl:col-span-4 border-b xl:border-b-0 border-[var(--line)] max-h-[560px] xl:max-h-[1100px] overflow-y-auto">
-          <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex items-baseline justify-between gap-2">
+          <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex items-baseline justify-between gap-2">
             <h2 className="text-[14px] font-sans font-medium text-[var(--ink)]">
               Danh mục đề tài ({filteredProjects.length})
             </h2>
@@ -658,7 +658,7 @@ export function QD402ModuleView({
                     onClick={() => onSelectProject(p.id)}
                     className={`w-full text-left px-5 py-4 block border-l-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#F4F3EF]/85 border-l-[var(--action)]'
+                        ? 'bg-[var(--g-main)]/85 border-l-[var(--action)]'
                         : 'border-l-transparent hover:bg-[var(--g-main)]/50'
                     }`}
                   >

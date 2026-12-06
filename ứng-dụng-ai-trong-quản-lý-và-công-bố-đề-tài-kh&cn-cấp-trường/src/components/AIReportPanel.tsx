@@ -108,7 +108,7 @@ export function AIReportPanel({
 
   return (
     <section className="ledger-sheet overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--line)] bg-[#F4F3EF]/55">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-[var(--line)] bg-[var(--g-main)]/55">
         <div className="min-w-0">
           <h3 className="text-[15px] font-medium text-[var(--ink)] truncate">{title}</h3>
           {generatedAt && (
@@ -176,7 +176,7 @@ export function AIReportPanel({
       )}
 
       {proposalId && effectiveProposalStatus && (
-        <div className="px-5 py-3 border-b border-[var(--line)] bg-[#EAE8E1]/40 flex flex-wrap items-center justify-between gap-3 text-[14px]">
+        <div className="px-5 py-3 border-b border-[var(--line)] bg-[var(--g-alt)]/40 flex flex-wrap items-center justify-between gap-3 text-[14px]">
           <div className="text-[var(--ink)]">
             <span className="font-mono font-medium">Đề xuất #{proposalId}</span> ·{' '}
             <span className="text-[var(--muted)]">
@@ -244,7 +244,7 @@ export function AIReportPanel({
             {emptyDescription}
           </div>
         ) : viewMode === 'json' && structuredJson ? (
-          <pre className="p-4 bg-[#171715] text-[#F4F3EF] rounded-[6px] text-[13px] font-mono overflow-x-auto leading-relaxed">
+          <pre className="p-4 bg-[var(--ink)] text-[var(--g-main)] rounded-[6px] text-[13px] font-mono overflow-x-auto leading-relaxed">
             {JSON.stringify(structuredJson, null, 2)}
           </pre>
         ) : (

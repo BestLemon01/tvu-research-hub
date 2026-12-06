@@ -33,6 +33,7 @@ import {
 import { checkConflictOfInterest, isReviewerAlreadyAssigned } from '../utils/coiChecker';
 import { calculateQD287Hours, QD287_BASE_HOURS } from '../utils/qd287Calculator';
 import { SandboxDemoBar } from './SandboxDemoBar';
+import { RoleSwitcher } from './RoleSwitcher';
 import {
   createInitialSandboxState,
   SANDBOX_ACCOUNTS,
@@ -1508,18 +1509,18 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-[#171715]/35 lg:hidden"
+          className="fixed inset-0 z-40 bg-[var(--ink)]/35 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
           aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[292px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[292px] app-sidebar bg-[#397ECF] border-r border-[var(--brand-600)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
           mobileMenuOpen ? 'flex translate-x-0' : 'hidden -translate-x-full'
         }`}
       >
-        <div className="h-14 px-5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+        <div className="h-14 px-5 border-b border-white/15 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <svg
               width="18"
@@ -1564,8 +1565,8 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                 }}
                 className={`relative w-full min-h-[40px] flex items-center px-3.5 rounded-[6px] text-[12.5px] uppercase tracking-[0.015em] text-left cursor-pointer ${
                   active
-                    ? 'bg-white border border-[var(--line)] text-[var(--ink)] font-medium before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-[var(--action)]'
-                    : 'border border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[#EAE8E1]/60'
+                    ? 'bg-white border border-[var(--brand-200)] text-[var(--brand-800)] font-medium before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[3px] before:bg-[var(--brand-500)]'
+                    : 'border border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-white/10'
                 }`}
               >
                 <span className="truncate">{item.label}</span>
@@ -1574,7 +1575,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           })}
         </nav>
 
-        <div className="px-5 py-4 border-t border-[var(--line)] space-y-3 shrink-0">
+        <div className="px-5 py-4 border-t border-white/15 space-y-3 shrink-0">
           <div className="min-w-0">
             <div className="text-[14px] font-medium text-[var(--ink)] truncate">
               {activeAccount.fullName}
@@ -1586,18 +1587,11 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
             <label htmlFor="sb-role-select" className="block text-[13px] font-medium text-[var(--muted)] mb-1">
               Chuyển vai trò
             </label>
-            <select
-              id="sb-role-select"
+            <RoleSwitcher
+              accounts={SANDBOX_ACCOUNTS}
               value={activeAccount.role}
-              onChange={(e) => switchSandboxRole(e.target.value as UserRoleKey)}
-              className="field-input min-h-[36px] py-1.5 text-[13px]"
-            >
-              {SANDBOX_ACCOUNTS.map((acc) => (
-                <option key={acc.id} value={acc.role}>
-                  {acc.roleLabel}
-                </option>
-              ))}
-            </select>
+              onChange={switchSandboxRole}
+            />
           </div>
 
           <div className="flex items-center gap-3 text-[13px]">
@@ -1669,13 +1663,13 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           <div className="wrap-page pt-4">
             <div
               role="status"
-              className="px-4 py-2.5 bg-[#171715] text-[#F4F3EF] text-[14px] rounded-[6px] flex items-center justify-between gap-3"
+              className="px-4 py-2.5 bg-[var(--ink)] text-[var(--g-main)] text-[14px] rounded-[6px] flex items-center justify-between gap-3"
             >
               <span>{toastMessage}</span>
               <button
                 type="button"
                 onClick={() => setToastMessage(null)}
-                className="text-[13px] text-[#EAE8E1]/80 hover:text-white shrink-0 cursor-pointer"
+                className="text-[13px] text-[var(--g-alt)]/80 hover:text-white shrink-0 cursor-pointer"
               >
                 Đóng
               </button>

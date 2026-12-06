@@ -353,7 +353,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
               data-enter=""
               style={{ '--enter-d': '70ms' } as CSSProperties}
             >
-              <div className="relative rounded-[14px] bg-[#E5E1D6] bg-[radial-gradient(circle_at_18%_12%,#F2EFE7_0%,transparent_62%)] border border-[var(--line)] overflow-hidden pt-6 pl-6 sm:pt-9 sm:pl-9 min-h-[380px] lg:min-h-[470px]">
+              <div className="relative rounded-[14px] bg-[var(--brand-100)] bg-[radial-gradient(circle_at_18%_12%,var(--brand-50)_0%,transparent_62%)] border border-[var(--line)] overflow-hidden pt-6 pl-6 sm:pt-9 sm:pl-9 min-h-[380px] lg:min-h-[470px]">
                 <div
                   role="img"
                   aria-label="Hồ sơ thẩm định đề tài QĐ 402 và liên thông mã DOI Tạp chí"
@@ -391,7 +391,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
                       </span>
                     </div>
 
-                    <div className="py-3 pl-3 -ml-3 border-l-2 border-l-[var(--action)] bg-[#1B44B8]/[0.03] flex items-center justify-between gap-4">
+                    <div className="py-3 pl-3 -ml-3 border-l-2 border-l-[var(--action)] bg-[var(--brand-500)]/[0.03] flex items-center justify-between gap-4">
                       <span className="font-medium text-[var(--ink)]">
                         03. Liên thông Tạp chí (Chiều 2)
                       </span>
@@ -417,7 +417,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
 
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#E5E1D6] to-transparent"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[var(--brand-100)] to-transparent"
                 />
               </div>
             </div>

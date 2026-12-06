@@ -245,7 +245,7 @@ export function AIGovernanceView({
 
       {/* Proposals Sheet */}
       <section className="ledger-sheet overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
+        <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-editorial text-[21px] text-[var(--ink)]">
             Đề xuất chờ duyệt ({filteredProposals.length})
           </h2>
@@ -346,7 +346,7 @@ export function AIGovernanceView({
                   </div>
 
                   {isExpanded && (
-                    <pre className="p-4 bg-[#171715] text-[#F4F3EF] rounded-[6px] text-[13px] font-mono overflow-x-auto max-h-64 leading-relaxed">
+                    <pre className="p-4 bg-[var(--ink)] text-[var(--g-main)] rounded-[6px] text-[13px] font-mono overflow-x-auto max-h-64 leading-relaxed">
                       {formatPayloadPreview(p.payloadJson)}
                     </pre>
                   )}
@@ -359,7 +359,7 @@ export function AIGovernanceView({
 
       {showMcpTools && (
         <section className="ledger-sheet overflow-hidden">
-          <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
+          <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="font-editorial text-[21px] text-[var(--ink)]">
               Công cụ kiểm tra tự động (MCP JSON-RPC)
             </h2>
@@ -392,7 +392,7 @@ export function AIGovernanceView({
             {mcpError && <div className="callout-ledger callout-ledger--danger">{mcpError}</div>}
 
             {mcpOutput && (
-              <pre className="p-4 bg-[#171715] text-[#F4F3EF] rounded-[6px] text-[13px] font-mono overflow-x-auto max-h-72 leading-relaxed">
+              <pre className="p-4 bg-[var(--ink)] text-[var(--g-main)] rounded-[6px] text-[13px] font-mono overflow-x-auto max-h-72 leading-relaxed">
                 {JSON.stringify(mcpOutput, null, 2)}
               </pre>
             )}
@@ -403,7 +403,7 @@ export function AIGovernanceView({
       {/* Telemetry & Human Audit Trail */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <section className="xl:col-span-7 ledger-sheet overflow-hidden">
-          <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55">
+          <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55">
             <h2 className="font-editorial text-[21px] text-[var(--ink)]">
               Nhật ký vận hành AI ({aiRuns.length})
             </h2>
@@ -469,7 +469,7 @@ export function AIGovernanceView({
         </section>
 
         <section className="xl:col-span-5 ledger-sheet overflow-hidden">
-          <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55">
+          <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55">
             <h2 className="font-editorial text-[21px] text-[var(--ink)]">
               Nhật ký phê duyệt ({filteredLogs.length})
             </h2>

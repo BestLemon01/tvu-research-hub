@@ -380,9 +380,9 @@ export function QD287HemisView({
       {/* Flat 3-Column Typographic Stat Ledger */}
       <section
         aria-label="Tổng hợp định mức QĐ 287"
-        className="border-y border-[var(--line)] py-5 grid grid-cols-1 md:grid-cols-3 gap-6"
+        className="grid grid-cols-1 md:grid-cols-3 gap-4"
       >
-        <div className="space-y-2">
+        <div className="stat-tile space-y-2">
           <div className="flex items-baseline justify-between gap-2 text-[13px] text-[var(--muted)]">
             <span className="font-medium">Giờ NCKH đã thẩm định</span>
             <span className="font-mono tabular-nums">Định mức {ANNUAL_QUOTA_HOURS}h/năm</span>
@@ -398,16 +398,16 @@ export function QD287HemisView({
             )}
           </div>
           {activeAccount.role === 'pi' && (
-            <div className="h-[2px] w-full bg-[var(--g-alt)] overflow-hidden">
+            <div className="h-[4px] w-full rounded-full bg-[var(--brand-100)] overflow-hidden">
               <div
-                className="h-full bg-[var(--action)] transition-all"
+                className="h-full bg-[var(--brand-500)] transition-all"
                 style={{ width: `${quotaPct}%` }}
               />
             </div>
           )}
         </div>
 
-        <div className="space-y-1.5">
+        <div className="stat-tile space-y-1.5">
           <div className="text-[13px] font-medium text-[var(--muted)]">Đang chờ thẩm định</div>
           <div className="font-editorial text-[36px] leading-none tabular-nums text-[var(--ink)]">
             {summaryStats.pendingCount}
@@ -415,7 +415,7 @@ export function QD287HemisView({
           <div className="text-[14px] text-[var(--muted)]">Chưa cộng vào báo cáo HEMIS</div>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="stat-tile space-y-1.5">
           <div className="text-[13px] font-medium text-[var(--muted)]">
             Yêu cầu bổ sung minh chứng
           </div>
@@ -523,7 +523,7 @@ export function QD287HemisView({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="border-b border-[var(--line)] bg-[#F4F3EF]/55 text-[13px] font-medium text-[var(--muted)]">
+              <tr className="border-b border-[var(--line)] bg-[var(--g-main)]/55 text-[13px] font-medium text-[var(--muted)]">
                 <th className="py-3 px-4 font-medium">Giảng viên / Mã CB</th>
                 <th className="py-3 px-4 font-medium">
                   {hemisTab === 'NV' ? 'Tên nhiệm vụ KH&CN' : 'Tên bài báo / Công bố'}
@@ -724,7 +724,7 @@ export function QD287HemisView({
 
       {/* Lecturer Official Hours Summary */}
       <section className="ledger-sheet overflow-hidden">
-        <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55">
+        <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55">
           <h2 className="font-editorial text-[21px] text-[var(--ink)]">
             Tổng hợp giờ NCKH chính thức theo giảng viên
           </h2>

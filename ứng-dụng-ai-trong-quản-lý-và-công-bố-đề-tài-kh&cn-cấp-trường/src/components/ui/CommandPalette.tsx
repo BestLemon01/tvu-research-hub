@@ -162,7 +162,7 @@ export function CommandPalette({
       aria-modal="true"
       aria-label="Tìm nhanh"
     >
-      <div className="fixed inset-0 bg-[#171715]/35" onClick={onClose} aria-hidden="true" />
+      <div className="fixed inset-0 bg-[var(--ink)]/35" onClick={onClose} aria-hidden="true" />
       <div className="relative z-10 w-full max-w-xl ledger-sheet border-[var(--line-strong)] overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-[var(--line)]">
           <Search className="w-4 h-4 text-[var(--muted)] shrink-0" aria-hidden="true" />
@@ -201,7 +201,7 @@ export function CommandPalette({
                 onMouseEnter={() => setActiveIdx(idx)}
                 className={`w-full text-left px-4 py-3 flex items-start justify-between gap-4 border-l-2 transition-colors cursor-pointer ${
                   idx === activeIdx
-                    ? 'bg-[#EAE8E1]/65 border-l-[var(--action)]'
+                    ? 'bg-[var(--g-alt)]/65 border-l-[var(--action)]'
                     : 'border-l-transparent hover:bg-[var(--g-main)]'
                 }`}
               >

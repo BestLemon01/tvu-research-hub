@@ -162,12 +162,12 @@ export function ExecutiveDashboardView({
       {/* Flat Typographic Stat Ledger — directly on ground */}
       <section
         aria-label="Chỉ số tổng hợp KH&CN"
-        className="border-y border-[var(--line)] py-5 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-4"
       >
         <button
           type="button"
           onClick={() => onNavigate('qd402')}
-          className="group text-left space-y-1.5 cursor-pointer"
+          className="group stat-tile text-left space-y-1.5 cursor-pointer"
         >
           <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
             Đề tài KH&amp;CN
@@ -196,7 +196,7 @@ export function ExecutiveDashboardView({
         <button
           type="button"
           onClick={() => onNavigate('journal')}
-          className="group text-left space-y-1.5 cursor-pointer"
+          className="group stat-tile text-left space-y-1.5 cursor-pointer"
         >
           <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
             Bản thảo Tạp chí
@@ -220,7 +220,7 @@ export function ExecutiveDashboardView({
         <button
           type="button"
           onClick={() => onNavigate('qd287_hemis')}
-          className="group text-left space-y-1.5 cursor-pointer"
+          className="group stat-tile text-left space-y-1.5 cursor-pointer"
         >
           <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
             Giờ NCKH đã thẩm định
@@ -237,7 +237,7 @@ export function ExecutiveDashboardView({
         <button
           type="button"
           onClick={() => onNavigate('ai_governance')}
-          className="group text-left space-y-1.5 cursor-pointer"
+          className="group stat-tile text-left space-y-1.5 cursor-pointer"
         >
           <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
             Đề xuất AI chờ duyệt
@@ -296,7 +296,7 @@ export function ExecutiveDashboardView({
                   </div>
                   <div className="h-[2px] w-full bg-[var(--g-alt)] overflow-hidden">
                     <div
-                      className="h-full bg-[var(--ink)] transition-all"
+                      className="h-full bg-[var(--brand-500)] transition-all"
                       style={{ width: `${Math.max(widthPct, count > 0 ? 6 : 0)}%` }}
                     />
                   </div>
