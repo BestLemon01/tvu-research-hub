@@ -57,3 +57,33 @@ export async function runAIAnalysis(
   }
   return payload.data as AIAnalyzeResponse;
 }
+
+export async function getLatestAIAnalysis(
+  taskType: AITaskType,
+  targetId?: string,
+  signal?: AbortSignal,
+): Promise<AIAnalyzeResponse | null> {
+  if (getSandboxHandlers()) {
+    return null;
+  }
+  const token = getStoredToken();
+  const params = new URLSearchParams({ taskType });
+  if (targetId) {
+    params.set('targetId', targetId);
+  }
+  const path = `/api/v1/ai/runs/latest?${params.toString()}`;
+  const res = await fetch(buildApiUrl(path), {
+    method: 'GET',
+    signal,
+    headers: {
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+
+  handleUnauthorizedResponse(res.status, path);
+  if (!res.ok) {
+    return null;
+  }
+  const payload = await res.json().catch(() => ({}));
+  return (payload.data as AIAnalyzeResponse | null) ?? null;
+}

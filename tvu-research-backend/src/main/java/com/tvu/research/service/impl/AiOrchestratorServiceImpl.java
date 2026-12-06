@@ -33,6 +33,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -115,6 +116,7 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                 .status(AiRunStatus.SUCCESS)
                 .latencyMs(latencyMs)
                 .outputJson(toJsonQuiet(validated.extractedData()))
+                .markdownOutput(validated.markdownReport())
                 .requestId(MDC.get("requestId"))
                 .build());
 
@@ -144,6 +146,96 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                 .piiMaskedByType(sanitized.maskedByType())
                 .promptInjectionDetected(sanitized.promptInjectionDetected())
                 .injectionFlags(sanitized.injectionFlags())
+                .proposalId(proposal != null ? proposal.getId() : null)
+                .proposalStatus(proposal != null ? proposal.getStatus().name() : null)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AiAnalysisResponse getLatestRun(String rawTaskType, Long targetId) {
+        UserPrincipal current = SecurityUtils.currentUser();
+        AiTaskType taskType = AiTaskType.fromInput(rawTaskType);
+        String recordCode;
+        boolean restrictToOwnRuns = false;
+
+        switch (taskType) {
+            case QD402_REVIEW -> {
+                if (targetId == null) {
+                    return null;
+                }
+                ResearchProjectEntity project = projectRepository.findByIdAndDeletedFalse(targetId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + targetId));
+                if (current.getRole() == UserRole.PI
+                        && !project.getOwnerUsername().equalsIgnoreCase(current.getUsername())) {
+                    throw new AccessDeniedException("Chủ nhiệm đề tài chỉ được xem kết quả AI trên hồ sơ của mình.");
+                }
+                recordCode = project.getCode();
+            }
+            case JOURNAL_TRIAGE -> {
+                if (targetId == null) {
+                    return null;
+                }
+                JournalManuscriptEntity ms = manuscriptRepository.findByIdAndDeletedFalse(targetId)
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + targetId));
+                if (current.getRole() == UserRole.PI) {
+                    if (!ms.getOwnerUsername().equalsIgnoreCase(current.getUsername())) {
+                        throw new AccessDeniedException("Chủ nhiệm chỉ được xem kết quả AI trên bản thảo của mình.");
+                    }
+                    // Double-blind protection: PI only sees their own pre-submission AI triage, never editorial reviewer recommendations.
+                    restrictToOwnRuns = true;
+                }
+                recordCode = ms.getCode();
+            }
+            case EXEC_DASHBOARD -> {
+                if (current.getRole() != UserRole.EXECUTIVE_BOARD && current.getRole() != UserRole.RESEARCH_MANAGER) {
+                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý NCKH được xem Báo cáo Điều hành AI.");
+                }
+                recordCode = "EXEC-DASHBOARD";
+            }
+            case QD287_HEMIS -> {
+                if (current.getRole() == UserRole.JOURNAL_MANAGER) {
+                    throw new AccessDeniedException("Vai trò hiện tại không có quyền xem kết quả đối soát QĐ 287.");
+                }
+                if (current.getRole() == UserRole.PI) {
+                    restrictToOwnRuns = true;
+                }
+                recordCode = "QD287-HEMIS";
+            }
+            default -> {
+                return null;
+            }
+        }
+
+        Optional<AiRunEntity> runOpt = restrictToOwnRuns
+                ? aiRunRepository.findFirstByTaskTypeAndTargetRecordCodeIgnoreCaseAndActorUsernameIgnoreCaseAndStatusOrderByCreatedAtDescIdDesc(
+                        taskType, recordCode, current.getUsername(), AiRunStatus.SUCCESS)
+                : aiRunRepository.findFirstByTaskTypeAndTargetRecordCodeIgnoreCaseAndStatusOrderByCreatedAtDescIdDesc(
+                        taskType, recordCode, AiRunStatus.SUCCESS);
+
+        if (runOpt.isEmpty()) {
+            return null;
+        }
+        AiRunEntity run = runOpt.get();
+        if (!StringUtils.hasText(run.getMarkdownOutput())) {
+            return null;
+        }
+
+        AiProposalEntity proposal = aiProposalRepository.findFirstByAiRunIdOrderByIdDesc(run.getId()).orElse(null);
+
+        return AiAnalysisResponse.builder()
+                .aiRunId(run.getId())
+                .taskType(taskType.getCode())
+                .promptVersion(run.getPromptVersion())
+                .providerMode(run.getProviderMode())
+                .modelDisplayName(run.getModelId())
+                .generatedAt(run.getCreatedAt())
+                .markdown(run.getMarkdownOutput())
+                .structuredJson(parseObjectMapQuiet(run.getOutputJson()))
+                .piiMaskedCount(run.getPiiMaskedCount())
+                .piiMaskedByType(parsePiiMapQuiet(run.getPiiTypesJson()))
+                .promptInjectionDetected(run.isPromptInjectionDetected())
+                .injectionFlags(List.of())
                 .proposalId(proposal != null ? proposal.getId() : null)
                 .proposalStatus(proposal != null ? proposal.getStatus().name() : null)
                 .build();
@@ -402,6 +494,28 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
             return objectMapper.writeValueAsString(obj);
         } catch (Exception ex) {
             return "{}";
+        }
+    }
+
+    private Map<String, Object> parseObjectMapQuiet(String json) {
+        if (!StringUtils.hasText(json)) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<LinkedHashMap<String, Object>>() {});
+        } catch (Exception ex) {
+            return Map.of();
+        }
+    }
+
+    private Map<String, Integer> parsePiiMapQuiet(String json) {
+        if (!StringUtils.hasText(json)) {
+            return Map.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<LinkedHashMap<String, Integer>>() {});
+        } catch (Exception ex) {
+            return Map.of();
         }
     }
 

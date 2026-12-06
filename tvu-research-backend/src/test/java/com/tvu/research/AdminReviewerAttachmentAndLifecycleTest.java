@@ -274,6 +274,14 @@ class AdminReviewerAttachmentAndLifecycleTest {
         ResearchProjectEntity prj = projectRepository.findAllByDeletedFalseOrderByIdDesc().stream()
                 .filter(p -> "TVU-2026-03".equals(p.getCode()))
                 .findFirst().orElseThrow();
+        String prjStageLabel = prj.getStage().getLabel();
+
+        MvcResult dashBeforeRes = mockMvc.perform(get("/api/v1/dashboard/summary")
+                        .header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        long stageCountBefore = objectMapper.readTree(dashBeforeRes.getResponse().getContentAsString())
+                .path("data").path("projectsByStage").path(prjStageLabel).asLong();
 
         mockMvc.perform(post("/api/v1/research-projects/" + prj.getId() + "/reject")
                         .header("Authorization", "Bearer " + rmToken)
@@ -319,5 +327,118 @@ class AdminReviewerAttachmentAndLifecycleTest {
         for (JsonNode m : dashData.path("stalledManuscripts")) {
             assertNotEquals("MS-2026-016", m.path("code").asText());
         }
+        assertEquals(stageCountBefore - 1, dashData.path("projectsByStage").path(prjStageLabel).asLong());
+    }
+
+    @Test
+    @DisplayName("AI Persistence: latest AI report persists across sessions/roles with PI IDOR and Journal double-blind guards")
+    void latestAiRunPersistsAcrossRolesWithIdorAndDoubleBlindGuards() throws Exception {
+        String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String rmToken = loginAs("son.nq", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+
+        ResearchProjectEntity ownProject = projectRepository.findAllByDeletedFalseOrderByIdDesc().stream()
+                .filter(p -> "nghi.nt".equalsIgnoreCase(p.getOwnerUsername()))
+                .findFirst().orElseThrow();
+        ResearchProjectEntity otherProject = projectRepository.findAllByDeletedFalseOrderByIdDesc().stream()
+                .filter(p -> !"nghi.nt".equalsIgnoreCase(p.getOwnerUsername()))
+                .findFirst().orElseThrow();
+
+        // Initially no persisted run -> data is null
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "qd402_review")
+                        .param("targetId", String.valueOf(ownProject.getId()))
+                        .header("Authorization", "Bearer " + piToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        // PI runs QD402 AI review with proposal creation
+        MvcResult runRes = mockMvc.perform(post("/api/v1/ai/analyze")
+                        .header("Authorization", "Bearer " + piToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taskType\":\"qd402_review\",\"targetId\":" + ownProject.getId() + ",\"createProposal\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.markdown").isNotEmpty())
+                .andReturn();
+        long aiRunId = objectMapper.readTree(runRes.getResponse().getContentAsString())
+                .path("data").path("aiRunId").asLong();
+
+        // Both PI and Research Manager retrieve the exact persisted report
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "qd402_review")
+                        .param("targetId", String.valueOf(ownProject.getId()))
+                        .header("Authorization", "Bearer " + piToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.aiRunId").value(aiRunId))
+                .andExpect(jsonPath("$.data.markdown").isNotEmpty())
+                .andExpect(jsonPath("$.data.proposalId").isNumber());
+
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "qd402_review")
+                        .param("targetId", String.valueOf(ownProject.getId()))
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.aiRunId").value(aiRunId))
+                .andExpect(jsonPath("$.data.markdown").isNotEmpty());
+
+        // PI IDOR blocked on another PI's project
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "qd402_review")
+                        .param("targetId", String.valueOf(otherProject.getId()))
+                        .header("Authorization", "Bearer " + piToken))
+                .andExpect(status().isForbidden());
+
+        // Double-blind Journal Triage guard: editorial triage must not leak to PI
+        MvcResult createMsRes = mockMvc.perform(post("/api/v1/manuscripts")
+                        .header("Authorization", "Bearer " + piToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "titleVi": "Ứng dụng AI trong quản trị rủi ro tín dụng nông thôn",
+                                  "titleEn": "AI Applications in Rural Credit Risk Management",
+                                  "authors": "TS. Nguyễn Thanh Nghị",
+                                  "affiliation": "Khoa Kinh tế - QTKD, Trường Đại học Trưng Vương",
+                                  "field": "Kinh tế học",
+                                  "rawManuscriptText": "Tóm tắt: Nghiên cứu đề xuất mô hình học máy đánh giá rủi ro tín dụng vi mô."
+                                }
+                                """))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long ownMsId = objectMapper.readTree(createMsRes.getResponse().getContentAsString())
+                .path("data").path("id").asLong();
+
+        mockMvc.perform(post("/api/v1/ai/analyze")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taskType\":\"journal_triage\",\"targetId\":" + ownMsId + ",\"createProposal\":false}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "journal_triage")
+                        .param("targetId", String.valueOf(ownMsId))
+                        .header("Authorization", "Bearer " + jmToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.markdown").isNotEmpty());
+
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "journal_triage")
+                        .param("targetId", String.valueOf(ownMsId))
+                        .header("Authorization", "Bearer " + piToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").doesNotExist());
+
+        // Once PI runs their own triage, PI sees their own persisted report
+        mockMvc.perform(post("/api/v1/ai/analyze")
+                        .header("Authorization", "Bearer " + piToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taskType\":\"journal_triage\",\"targetId\":" + ownMsId + ",\"createProposal\":false}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "journal_triage")
+                        .param("targetId", String.valueOf(ownMsId))
+                        .header("Authorization", "Bearer " + piToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.markdown").isNotEmpty());
     }
 }

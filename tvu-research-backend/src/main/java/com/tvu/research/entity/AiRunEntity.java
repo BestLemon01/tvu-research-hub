@@ -64,6 +64,9 @@ public class AiRunEntity {
     @Column(name = "output_json", columnDefinition = "TEXT")
     private String outputJson;
 
+    @Column(name = "markdown_output", columnDefinition = "TEXT")
+    private String markdownOutput;
+
     @Column(name = "request_id", length = 64)
     private String requestId;
 

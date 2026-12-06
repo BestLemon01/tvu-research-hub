@@ -20,7 +20,7 @@ import {
   type ReviewerProfile,
   type SimulatedAccount,
 } from '../types/academic';
-import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
+import { getLatestAIAnalysis, runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { apiClient } from '../services/apiClient';
 import { checkConflictOfInterest, isReviewerAlreadyAssigned } from '../utils/coiChecker';
 import { AIReportPanel } from './AIReportPanel';
@@ -128,23 +128,34 @@ export function JournalModuleView({
   const [rvSpecs, setRvSpecs] = useState('');
 
   useEffect(() => {
-    selectedMsIdRef.current = selectedMs?.id ?? '';
+    const msId = selectedMs?.id ?? '';
+    selectedMsIdRef.current = msId;
     setPendingCoiReviewer(null);
     setCloseMode(null);
     setCloseReason('');
     abortRef.current?.abort();
-    if (selectedMs) {
-      setManuscriptInput(selectedMs.rawManuscriptText);
-      setEditTitleEn(selectedMs.titleEn || '');
-      setAiResult(null);
-      setAiError(null);
-      setIsAnalyzing(false);
-      setDoiCheck(null);
-      const numPart = selectedMs.code.split('-').pop() || '014';
-      setDoiInput(selectedMs.doi || `10.64223/tvu-j.${new Date().getFullYear()}.04.${numPart}`);
-      setVolInput(selectedMs.volumeIssue || 'Tập 12, Số 04');
-      setYearInput(selectedMs.publicationYear || new Date().getFullYear());
-    }
+    if (!selectedMs) return;
+
+    setManuscriptInput(selectedMs.rawManuscriptText);
+    setEditTitleEn(selectedMs.titleEn || '');
+    setAiResult(null);
+    setAiError(null);
+    setIsAnalyzing(false);
+    setDoiCheck(null);
+    const numPart = selectedMs.code.split('-').pop() || '014';
+    setDoiInput(selectedMs.doi || `10.64223/tvu-j.${new Date().getFullYear()}.04.${numPart}`);
+    setVolInput(selectedMs.volumeIssue || 'Tập 12, Số 04');
+    setYearInput(selectedMs.publicationYear || new Date().getFullYear());
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    void getLatestAIAnalysis('journal_triage', msId, controller.signal)
+      .then((latest) => {
+        if (latest && selectedMsIdRef.current === msId && !controller.signal.aborted) {
+          setAiResult(latest);
+        }
+      })
+      .catch(() => {});
   }, [selectedMs?.id]);
 
   useEffect(() => {
@@ -427,7 +438,7 @@ export function JournalModuleView({
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
           <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">Hàng đợi Tòa soạn ({filteredManuscripts.length})</h2>
             <span className="text-xs text-slate-500">Quy trình 12 bước (State Machine)</span>
@@ -436,7 +447,11 @@ export function JournalModuleView({
           <div className="divide-y divide-slate-100">
             {filteredManuscripts.map((m) => {
               const isSelected = selectedMs?.id === m.id;
-              const isStalled = m.step === 6 && m.daysInCurrentStep > 14;
+              const isStalled =
+                m.step === 6 &&
+                m.daysInCurrentStep > 14 &&
+                m.lifecycleStatus !== 'REJECTED' &&
+                m.lifecycleStatus !== 'WITHDRAWN';
               return (
                 <button
                   key={m.id}

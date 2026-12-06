@@ -44,6 +44,16 @@ public class AiController {
         return ResponseEntity.ok(ApiResponse.ok("Đã trích xuất nội dung tệp", documentExtractService.extractText(file)));
     }
 
+    @Operation(summary = "Fetch latest persisted successful AI analysis for a target record (with PI IDOR and double-blind guards)")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @GetMapping("/runs/latest")
+    public ResponseEntity<ApiResponse<AiAnalysisResponse>> getLatestRun(
+            @RequestParam String taskType,
+            @RequestParam(required = false) Long targetId
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(aiOrchestratorService.getLatestRun(taskType, targetId)));
+    }
+
     @Operation(summary = "List immutable AI execution audit logs")
     @PreAuthorize(RoleConstants.HAS_STAFF_OR_EXEC)
     @GetMapping("/runs")

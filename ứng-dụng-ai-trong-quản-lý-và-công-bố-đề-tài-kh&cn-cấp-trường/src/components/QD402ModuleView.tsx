@@ -21,7 +21,7 @@ import {
   type ResearchProject,
   type SimulatedAccount,
 } from '../types/academic';
-import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
+import { getLatestAIAnalysis, runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { apiClient } from '../services/apiClient';
 import { AIReportPanel } from './AIReportPanel';
 import { AttachmentListPanel } from './AttachmentListPanel';
@@ -125,17 +125,28 @@ export function QD402ModuleView({
   const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
-    selectedIdRef.current = selectedProject?.id ?? '';
+    const projectId = selectedProject?.id ?? '';
+    selectedIdRef.current = projectId;
     abortRef.current?.abort();
-    if (selectedProject) {
-      setDossierInput(selectedProject.rawDossierText);
-      setAiResult(null);
-      setAiError(null);
-      setOfficerNote('');
-      setCloseMode(null);
-      setCloseReason('');
-      setIsAnalyzing(false);
-    }
+    if (!selectedProject) return;
+
+    setDossierInput(selectedProject.rawDossierText);
+    setAiResult(null);
+    setAiError(null);
+    setOfficerNote('');
+    setCloseMode(null);
+    setCloseReason('');
+    setIsAnalyzing(false);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+    void getLatestAIAnalysis('qd402_review', projectId, controller.signal)
+      .then((latest) => {
+        if (latest && selectedIdRef.current === projectId && !controller.signal.aborted) {
+          setAiResult(latest);
+        }
+      })
+      .catch(() => {});
   }, [selectedProject?.id]);
 
   useEffect(() => {
@@ -479,7 +490,7 @@ export function QD402ModuleView({
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden xl:sticky xl:top-20 xl:max-h-[calc(100vh-6rem)] xl:overflow-y-auto">
           <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">
               Danh mục Đề tài KH&amp;CN ({filteredProjects.length})
@@ -495,7 +506,11 @@ export function QD402ModuleView({
             <div className="divide-y divide-slate-100">
               {filteredProjects.map((p) => {
                 const isSelected = selectedProject?.id === p.id;
-                const isOverdue = p.daysUntilDeadline < 0 && p.stage !== 'Lưu trữ';
+                const isOverdue =
+                  p.daysUntilDeadline < 0 &&
+                  p.stage !== 'Lưu trữ' &&
+                  p.lifecycleStatus !== 'REJECTED' &&
+                  p.lifecycleStatus !== 'WITHDRAWN';
                 return (
                   <button
                     key={p.id}
@@ -609,7 +624,7 @@ export function QD402ModuleView({
                 <p className="text-xs font-medium text-slate-500 mb-2">
                   Tiến trình 07 giai đoạn QĐ 402 (Hiện tại: <strong className="text-slate-900">{selectedProject.stage}</strong>)
                 </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {QD402_STAGES.map((st, idx) => {
                     const active = st === selectedProject.stage;
                     const completed = idx < currentStageIdx;
@@ -625,7 +640,7 @@ export function QD402ModuleView({
                         }`}
                       >
                         <div className="font-mono text-[11px] opacity-80">0{idx + 1}</div>
-                        <div className="truncate mt-0.5">{st}</div>
+                        <div className="leading-snug mt-0.5">{st}</div>
                       </div>
                     );
                   })}
@@ -651,7 +666,7 @@ export function QD402ModuleView({
                     <thead>
                       <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                         <th className="py-2 px-3">Thành phần hồ sơ</th>
-                        <th className="py-2 px-3 w-28">Trạng thái</th>
+                        <th className="py-2 px-3 w-36 whitespace-nowrap">Trạng thái</th>
                         <th className="py-2 px-3">Ghi chú minh chứng</th>
                       </tr>
                     </thead>
@@ -659,7 +674,7 @@ export function QD402ModuleView({
                       {selectedProject.checklist.map((item) => (
                         <tr key={item.id} className="hover:bg-slate-50/60">
                           <td className="py-2 px-3 font-medium text-slate-800">{item.label}</td>
-                          <td className="py-2 px-3">
+                          <td className="py-2 px-3 whitespace-nowrap">
                             {activeAccount.permissions.canApproveProjectStage ? (
                               <select
                                 aria-label={`Trạng thái ${item.label}`}
@@ -672,7 +687,7 @@ export function QD402ModuleView({
                                     item.note,
                                   )
                                 }
-                                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#1E3A8A]"
+                                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md focus:outline-none focus:border-[#1E3A8A] whitespace-nowrap min-w-[116px]"
                               >
                                 <option value="Đạt">Đạt</option>
                                 <option value="Cần làm rõ">Cần làm rõ</option>

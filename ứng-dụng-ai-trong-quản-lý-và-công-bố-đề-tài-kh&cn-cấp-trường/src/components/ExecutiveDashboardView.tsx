@@ -19,7 +19,7 @@ import {
   type ResearchProject,
   type SimulatedAccount,
 } from '../types/academic';
-import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
+import { getLatestAIAnalysis, runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { AIReportPanel } from './AIReportPanel';
 
 interface ExecutiveDashboardViewProps {
@@ -52,11 +52,27 @@ export function ExecutiveDashboardView({
 
   const overdueOrSoonProjects =
     dashboardSummary?.overdueOrSoonProjects ??
-    projects.filter((p) => p.daysUntilDeadline <= 10 && p.stage !== 'Lưu trữ');
+    projects.filter(
+      (p) =>
+        p.daysUntilDeadline <= 10 &&
+        p.stage !== 'Lưu trữ' &&
+        p.lifecycleStatus !== 'REJECTED' &&
+        p.lifecycleStatus !== 'WITHDRAWN',
+    );
   const stalledManuscripts =
     dashboardSummary?.stalledManuscripts ??
-    manuscripts.filter((m) => m.step === 6 && m.daysInCurrentStep > 14);
+    manuscripts.filter(
+      (m) =>
+        m.step === 6 &&
+        m.daysInCurrentStep > 14 &&
+        m.lifecycleStatus !== 'REJECTED' &&
+        m.lifecycleStatus !== 'WITHDRAWN',
+    );
   const totalProjects = dashboardSummary?.totalProjects ?? projects.length;
+  const closedProjectsCount = projects.filter(
+    (p) => p.lifecycleStatus === 'REJECTED' || p.lifecycleStatus === 'WITHDRAWN',
+  ).length;
+  const activeProjectsTotal = Math.max(0, totalProjects - closedProjectsCount);
   const totalManuscripts = dashboardSummary?.totalManuscripts ?? manuscripts.length;
   const linkedCount =
     dashboardSummary?.linkedProjectsCount ??
@@ -67,10 +83,24 @@ export function ExecutiveDashboardView({
   const totalOutputs = dashboardSummary?.totalOutputs ?? outputs.length;
 
   useEffect(() => {
+    if (!activeAccount.permissions.canRunExecutiveAI) {
+      return () => {
+        abortRef.current?.abort();
+      };
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
+    void getLatestAIAnalysis('exec_dashboard', undefined, controller.signal)
+      .then((latest) => {
+        if (latest && !controller.signal.aborted) {
+          setAiResult(latest);
+        }
+      })
+      .catch(() => {});
     return () => {
-      abortRef.current?.abort();
+      controller.abort();
     };
-  }, []);
+  }, [activeAccount.permissions.canRunExecutiveAI]);
 
   const handleRunExecutiveBrief = async () => {
     abortRef.current?.abort();
@@ -189,8 +219,13 @@ export function ExecutiveDashboardView({
             {QD402_STAGES.map((stage, idx) => {
               const count =
                 dashboardSummary?.projectsByStage?.[stage] ??
-                projects.filter((p) => p.stage === stage).length;
-              const widthPct = totalProjects ? Math.round((count / totalProjects) * 100) : 0;
+                projects.filter(
+                  (p) =>
+                    p.stage === stage &&
+                    p.lifecycleStatus !== 'REJECTED' &&
+                    p.lifecycleStatus !== 'WITHDRAWN',
+                ).length;
+              const widthPct = activeProjectsTotal ? Math.round((count / activeProjectsTotal) * 100) : 0;
               return (
                 <div key={stage} className="py-2.5 flex items-center justify-between gap-4">
                   <div className="min-w-0 flex-1">
@@ -210,6 +245,12 @@ export function ExecutiveDashboardView({
                 </div>
               );
             })}
+            {closedProjectsCount > 0 && (
+              <div className="pt-2.5 mt-1 flex items-center justify-between text-xs text-slate-500">
+                <span>Đã đóng (Từ chối / Đã rút)</span>
+                <span className="font-mono font-semibold text-slate-600 tabular-nums">{closedProjectsCount}</span>
+              </div>
+            )}
           </div>
         </section>
 

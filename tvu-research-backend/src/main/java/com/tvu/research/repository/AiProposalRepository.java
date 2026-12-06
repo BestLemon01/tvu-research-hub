@@ -15,6 +15,8 @@ public interface AiProposalRepository extends JpaRepository<AiProposalEntity, Lo
 
     List<AiProposalEntity> findTop50ByOrderByCreatedAtDescIdDesc();
 
+    Optional<AiProposalEntity> findFirstByAiRunIdOrderByIdDesc(Long aiRunId);
+
     long countByStatus(ProposalStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

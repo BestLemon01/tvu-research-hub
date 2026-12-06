@@ -425,8 +425,7 @@ export default function App() {
     wrapAction(async () => {
       const createdMs = await apiClient.syncProjectToJournal(projectId);
       setSelectedManuscriptId(createdMs.id);
-      setActiveNav('journal');
-      showToast(`Liên thông Chiều 1 thành công → ${createdMs.code}.`);
+      showToast(`Liên thông Chiều 1 thành công → ${createdMs.code}. Bấm "Đã liên thông Tạp chí" để mở bản thảo.`);
     });
 
   const handleCreateManuscript = (payload: {

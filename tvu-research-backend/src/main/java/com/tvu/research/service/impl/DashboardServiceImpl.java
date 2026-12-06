@@ -63,7 +63,9 @@ public class DashboardServiceImpl implements IDashboardService {
 
         Map<String, Long> byStage = new LinkedHashMap<>();
         for (Qd402Stage st : Qd402Stage.values()) {
-            long cnt = projects.stream().filter(p -> st.name().equals(p.getStageCode())).count();
+            long cnt = projects.stream()
+                    .filter(p -> "ACTIVE".equals(p.getLifecycleStatus()) && st.name().equals(p.getStageCode()))
+                    .count();
             byStage.put(st.getLabel(), cnt);
         }
 

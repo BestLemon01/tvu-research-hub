@@ -10,5 +10,7 @@ public interface IAiOrchestratorService {
 
     AiAnalysisResponse analyze(AiAnalyzeRequest request);
 
+    AiAnalysisResponse getLatestRun(String rawTaskType, Long targetId);
+
     List<AiRunResponse> listRecentRuns();
 }
