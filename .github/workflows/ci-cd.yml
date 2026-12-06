@@ -123,7 +123,7 @@ jobs:
           chmod 700 ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/lightsail_deploy
           chmod 600 ~/.ssh/lightsail_deploy
-          ssh-keyscan -H "${{ secrets.LIGHTSAIL_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
+          ssh-keyscan -t ed25519 -H "${{ secrets.LIGHTSAIL_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null
 
       - name: Upload docker-compose.prod.yml
         run: |
