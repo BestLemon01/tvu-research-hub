@@ -170,7 +170,7 @@ export function ExecutiveDashboardView({
           className="group text-left space-y-1.5 cursor-pointer"
         >
           <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
-            Đề tài KH&amp;CN (QĐ 402)
+            Đề tài KH&amp;CN
           </div>
           <div className="font-editorial text-[36px] leading-none tabular-nums text-[var(--ink)]">
             {totalProjects}
@@ -257,7 +257,7 @@ export function ExecutiveDashboardView({
         <section className="lg:col-span-5">
           <div className="flex items-baseline justify-between gap-3 mb-3">
             <h2 className="font-editorial text-[22px] text-[var(--ink)]">
-              Phân bổ 07 giai đoạn QĐ 402
+              Phân bổ theo 7 giai đoạn
             </h2>
             <button
               type="button"
@@ -316,7 +316,7 @@ export function ExecutiveDashboardView({
 
         <section className="lg:col-span-7">
           <div className="flex items-baseline justify-between gap-3 mb-3">
-            <h2 className="font-editorial text-[22px] text-[var(--ink)]">Hàng đợi cần xử lý</h2>
+            <h2 className="font-editorial text-[22px] text-[var(--ink)]">Hồ sơ cần xử lý</h2>
             <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
               {priorityCount} mục
             </span>
@@ -464,7 +464,7 @@ export function ExecutiveDashboardView({
               Báo cáo điều hành KH&amp;CN
             </h2>
             <p className="text-[14px] text-[var(--muted)] mt-0.5">
-              Tổng hợp trực tiếp từ cơ sở dữ liệu thành điểm nghẽn và 03 chỉ đạo ưu tiên.
+              Tổng hợp trực tiếp từ dữ liệu thành điểm nghẽn và 3 chỉ đạo ưu tiên
             </p>
           </div>
           {!activeAccount.permissions.canRunExecutiveAI && (
@@ -475,7 +475,7 @@ export function ExecutiveDashboardView({
         </div>
 
         <AIReportPanel
-          title="Báo cáo điều hành KH&CN — Trường Đại học Trưng Vương"
+          title="Báo cáo điều hành KH&CN - Trường Đại học Trưng Vương"
           markdown={aiResult?.markdown ?? null}
           structuredJson={aiResult?.structuredJson ?? null}
           isLoading={isAnalyzing}

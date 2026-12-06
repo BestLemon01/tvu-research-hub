@@ -1585,7 +1585,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 
           <div>
             <label htmlFor="sb-role-select" className="block text-[13px] font-medium text-[var(--muted)] mb-1">
-              Vai trò trải nghiệm
+              Chuyển vai trò
             </label>
             <select
               id="sb-role-select"

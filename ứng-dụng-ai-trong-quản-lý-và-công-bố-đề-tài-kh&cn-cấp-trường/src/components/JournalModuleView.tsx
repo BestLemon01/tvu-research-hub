@@ -746,7 +746,7 @@ export function JournalModuleView({
             <div className="xl:col-span-4 border-b xl:border-b-0 border-[var(--line)] max-h-[560px] xl:max-h-[1100px] overflow-y-auto">
               <div className="px-5 py-3.5 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex items-baseline justify-between">
                 <h2 className="text-[14px] font-sans font-medium text-[var(--ink)]">
-                  Hàng đợi Tòa soạn ({filteredManuscripts.length})
+                  Bản thảo đang xử lý ({filteredManuscripts.length})
                 </h2>
                 <span className="font-mono text-[13px] text-[var(--muted)]">12 bước</span>
               </div>

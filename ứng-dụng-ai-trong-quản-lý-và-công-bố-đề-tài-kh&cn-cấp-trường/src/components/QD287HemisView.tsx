@@ -429,7 +429,7 @@ export function QD287HemisView({
                 onClick={() => setHemisTab('BBKH')}
                 className={`tab-underline ${hemisTab === 'BBKH' ? 'tab-underline--active' : ''}`}
               >
-                <span>Sheet BBKH — Bài báo khoa học</span>
+                <span>Bài báo khoa học</span>
                 <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                   {filteredOutputs.filter((r) => r.hemisSheet === 'BBKH').length}
                 </span>
@@ -439,7 +439,7 @@ export function QD287HemisView({
                 onClick={() => setHemisTab('NV')}
                 className={`tab-underline ${hemisTab === 'NV' ? 'tab-underline--active' : ''}`}
               >
-                <span>Sheet NV — Nhiệm vụ KH&amp;CN</span>
+                <span>Nhiệm vụ KH&amp;CN</span>
                 <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
                   {filteredOutputs.filter((r) => r.hemisSheet === 'NV').length}
                 </span>
@@ -519,7 +519,7 @@ export function QD287HemisView({
                 <th className="py-3 px-4 font-medium">
                   {hemisTab === 'NV' ? 'Tên nhiệm vụ KH&CN' : 'Tên bài báo / Công bố'}
                 </th>
-                <th className="py-3 px-3 font-medium">Phân loại QĐ 287</th>
+                <th className="py-3 px-3 font-medium">Phân loại theo QĐ 287</th>
                 <th className="py-3 px-3 font-medium text-right">Năm</th>
                 <th className="py-3 px-3 font-medium text-right">Giờ NCKH</th>
                 <th className="py-3 px-4 font-medium">Minh chứng</th>
@@ -720,7 +720,7 @@ export function QD287HemisView({
             Tổng hợp giờ NCKH chính thức theo giảng viên
           </h2>
           <p className="text-[13px] text-[var(--muted)] mt-0.5">
-            Chỉ cộng sản phẩm ở trạng thái Đã thẩm định; định mức chuẩn {ANNUAL_QUOTA_HOURS}h/năm.
+            Chỉ cộng sản phẩm đã thẩm định, tính theo định mức chuẩn {ANNUAL_QUOTA_HOURS} giờ/năm
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -798,11 +798,11 @@ export function QD287HemisView({
         <section className="ledger-sheet p-5 sm:p-6 space-y-3.5">
           <div>
             <h2 className="font-editorial text-[21px] text-[var(--ink)]">
-              Đối soát minh chứng QĐ 287 &amp; chuẩn hóa HEMIS (Prompt 2.3)
+              Đối soát minh chứng &amp; chuẩn hóa dữ liệu HEMIS
             </h2>
             <p className="text-[14px] text-[var(--muted)] mt-1">
-              Tự động đính kèm bảng giờ quy đổi từ cơ sở dữ liệu để kiểm tra thiếu sót minh chứng
-              DOI và Quyết định nghiệm thu.
+              Tự động đính kèm bảng giờ quy đổi để kiểm tra thiếu sót minh chứng DOI và quyết định
+              nghiệm thu
             </p>
           </div>
 
@@ -822,14 +822,14 @@ export function QD287HemisView({
               className={activeAccount.permissions.canAddOutputQD287 ? 'btn-secondary' : 'btn-primary'}
             >
               <span>
-                {isAnalyzing ? 'Đang đối soát & HEMIS...' : 'Đối soát QĐ 287 & HEMIS AI'}
+                {isAnalyzing ? 'Đang đối soát bằng AI...' : 'Đối soát bằng AI'}
               </span>
             </button>
           </div>
         </section>
 
         <AIReportPanel
-          title="Kết quả đối soát QĐ 287 & chuẩn hóa HEMIS"
+          title="Kết quả đối soát minh chứng & chuẩn hóa HEMIS"
           markdown={aiResult?.markdown ?? null}
           structuredJson={aiResult?.structuredJson ?? null}
           isLoading={isAnalyzing}
@@ -839,7 +839,7 @@ export function QD287HemisView({
           piiMaskedCount={aiResult?.piiMaskedCount ?? 0}
           promptInjectionDetected={aiResult?.promptInjectionDetected ?? false}
           onRetry={() => void handleRunAIQD287()}
-          emptyDescription="Chưa có bản đối soát nào. Nhấn Đối soát QĐ 287 & HEMIS AI ở trên để kiểm tra minh chứng trước khi xuất CSV."
+          emptyDescription='Chưa có bản đối soát nào. Nhấn "Chạy đối soát AI" ở trên để kiểm tra minh chứng trước khi xuất CSV'
         />
       </div>
 
