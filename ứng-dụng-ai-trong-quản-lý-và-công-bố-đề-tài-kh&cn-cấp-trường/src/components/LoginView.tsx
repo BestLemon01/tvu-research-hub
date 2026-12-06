@@ -372,7 +372,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
                     Ứng dụng học máy dự báo nguy cơ bỏ học sớm của sinh viên năm nhất
                   </div>
                   <div className="text-[13px] text-[var(--muted)] mt-1.5">
-                    Chủ nhiệm: Nguyễn Văn A · Khoa Công nghệ Thông tin
+                    Chủ nhiệm: Nguyễn Văn Một · Khoa Công nghệ Thông tin
                   </div>
 
                   <div className="mt-5 border-t border-[var(--line)] divide-y divide-[var(--line)] text-[14px]">

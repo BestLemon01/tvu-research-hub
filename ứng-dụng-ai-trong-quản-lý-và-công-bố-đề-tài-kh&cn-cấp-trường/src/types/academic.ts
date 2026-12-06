@@ -146,7 +146,7 @@ export interface ResearchOutputRecord {
   year: number;
   evidenceCode: string;
   hemisSheet: 'NV' | 'BBKH';
-  sourceOrigin: 'Nhập trực tiếp' | 'Liên thông Tạp chí (Chiều 2)' | 'Đề tài QĐ 402';
+  sourceOrigin: 'Nhập trực tiếp' | 'Liên thông Tạp chí (Chiều 2)' | 'Đề tài QĐ 402' | (string & {});
   status: 'Đã thẩm định' | 'Chờ thẩm định' | 'Yêu cầu bổ sung';
   reviewNote?: string;
 }

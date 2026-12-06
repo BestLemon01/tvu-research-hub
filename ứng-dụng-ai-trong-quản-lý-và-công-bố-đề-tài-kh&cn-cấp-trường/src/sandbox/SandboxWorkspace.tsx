@@ -115,8 +115,8 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
   const [reviewers, setReviewers] = useState<ReviewerProfile[]>(initial.reviewers);
   const [outputs, setOutputs] = useState<ResearchOutputRecord[]>(initial.outputs);
   const [auditLogs, setAuditLogs] = useState<HumanDecisionLog[]>(initial.auditLogs);
-  const [aiRuns, setAiRuns] = useState<AiRunRecord[]>([]);
-  const [aiProposals, setAiProposals] = useState<AiProposalRecord[]>([]);
+  const [aiRuns, setAiRuns] = useState<AiRunRecord[]>(initial.aiRuns);
+  const [aiProposals, setAiProposals] = useState<AiProposalRecord[]>(initial.aiProposals);
   const [sandboxUsers, setSandboxUsers] = useState<AdminUserRecord[]>(() =>
     createInitialSandboxUsers(),
   );
@@ -130,7 +130,7 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
   const [demoTourActive, setDemoTourActive] = useState(false);
   const [demoStepIdx, setDemoStepIdx] = useState(0);
 
-  const idCounterRef = useRef(100);
+  const idCounterRef = useRef(1000);
   const nextId = () => String(++idCounterRef.current);
   const sandboxAttachmentsRef = useRef<Map<string, { meta: AttachmentRecord; blob: Blob }>>(
     new Map(),
@@ -721,10 +721,23 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
       if (!step) return;
       setDemoStepIdx(idx);
       switchSandboxRole(step.role, step.targetNav);
-      if (step.id === 'sb-step-2' || step.id === 'sb-step-3') setSelectedProjectId('1');
-      if (step.id === 'sb-step-4') setSelectedProjectId('4');
-      if (step.id === 'sb-step-5') setSelectedManuscriptId('1');
-      if (step.id === 'sb-step-6') setSelectedManuscriptId('3');
+      const { projects: curProjects, manuscripts: curManuscripts } = stateRef.current;
+      if (step.id === 'sb-step-2' || step.id === 'sb-step-3') {
+        const target = curProjects.find((p) => p.code === 'TVU-2026-01') ?? curProjects[0];
+        if (target) setSelectedProjectId(target.id);
+      }
+      if (step.id === 'sb-step-4') {
+        const target = curProjects.find((p) => p.code === 'TVU-2026-04') ?? curProjects[0];
+        if (target) setSelectedProjectId(target.id);
+      }
+      if (step.id === 'sb-step-5') {
+        const target = curManuscripts.find((m) => m.code === 'MS-2026-018') ?? curManuscripts[0];
+        if (target) setSelectedManuscriptId(target.id);
+      }
+      if (step.id === 'sb-step-6') {
+        const target = curManuscripts.find((m) => m.code === 'MS-2026-014') ?? curManuscripts[0];
+        if (target) setSelectedManuscriptId(target.id);
+      }
     },
     [switchSandboxRole],
   );
@@ -736,8 +749,10 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     setReviewers(fresh.reviewers);
     setOutputs(fresh.outputs);
     setAuditLogs(fresh.auditLogs);
-    setAiRuns([]);
-    setAiProposals([]);
+    setAiRuns(fresh.aiRuns);
+    setAiProposals(fresh.aiProposals);
+    idCounterRef.current = 1000;
+    sandboxAttachmentsRef.current.clear();
     setSandboxUsers(createInitialSandboxUsers());
     setSelectedProjectId(fresh.projects[0]?.id ?? '');
     setSelectedManuscriptId(fresh.manuscripts[0]?.id ?? '');
