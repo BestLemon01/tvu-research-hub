@@ -127,7 +127,7 @@ public class ProjectServiceImpl implements IProjectService {
                 "Cập nhật nội dung thuyết minh / hồ sơ đề tài",
                 current.getRole() == UserRole.PI
                         ? "Chủ nhiệm đề tài bổ sung & lưu lại thuyết minh hồ sơ"
-                        : "Quản lý NCKH cập nhật thông tin hồ sơ đề tài"
+                        : "Chuyên viên Phòng KH,CN&ĐMST cập nhật thông tin hồ sơ đề tài"
         );
         return ResearchProjectResponse.from(saved);
     }
@@ -519,8 +519,8 @@ public class ProjectServiceImpl implements IProjectService {
     @Transactional
     public ResearchProjectResponse withdrawProject(Long projectId, CloseRecordRequest request) {
         UserPrincipal current = SecurityUtils.currentUser();
-        if (current.getRole() == UserRole.JOURNAL_MANAGER) {
-            throw new AccessDeniedException("Quản lý Tạp chí không có quyền rút hồ sơ đề tài QĐ 402.");
+        if (current.getRole() != UserRole.PI && current.getRole() != UserRole.RESEARCH_MANAGER) {
+            throw new AccessDeniedException("Chỉ Chủ nhiệm đề tài hoặc Quản lý KH&CN (Trưởng phòng) mới có quyền rút hồ sơ đề tài.");
         }
         ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));

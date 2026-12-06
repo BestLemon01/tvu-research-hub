@@ -184,18 +184,24 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                     }
                     // Double-blind protection: PI only sees their own pre-submission AI triage, never editorial reviewer recommendations.
                     restrictToOwnRuns = true;
+                } else if (current.getRole() != UserRole.JOURNAL_SPECIALIST
+                        && current.getRole() != UserRole.JOURNAL_MANAGER
+                        && current.getRole() != UserRole.EXECUTIVE_BOARD) {
+                    return null;
                 }
                 recordCode = ms.getCode();
             }
             case EXEC_DASHBOARD -> {
                 if (current.getRole() != UserRole.EXECUTIVE_BOARD && current.getRole() != UserRole.RESEARCH_MANAGER) {
-                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý NCKH được xem Báo cáo Điều hành AI.");
+                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý KH&CN (Trưởng phòng) được xem Báo cáo Điều hành AI.");
                 }
                 recordCode = "EXEC-DASHBOARD";
             }
             case QD287_HEMIS -> {
-                if (current.getRole() == UserRole.JOURNAL_MANAGER) {
-                    throw new AccessDeniedException("Vai trò hiện tại không có quyền xem kết quả đối soát QĐ 287.");
+                if (current.getRole() == UserRole.JOURNAL_SPECIALIST
+                        || current.getRole() == UserRole.JOURNAL_MANAGER
+                        || current.getRole() == UserRole.SYSTEM_ADMIN) {
+                    return null;
                 }
                 if (current.getRole() == UserRole.PI) {
                     restrictToOwnRuns = true;
@@ -254,16 +260,16 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
         switch (taskType) {
             case EXEC_DASHBOARD -> {
                 if (role != UserRole.EXECUTIVE_BOARD && role != UserRole.RESEARCH_MANAGER) {
-                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý NCKH được chạy Báo cáo Điều hành AI.");
+                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý KH&CN (Trưởng phòng) được chạy Báo cáo Điều hành AI.");
                 }
             }
             case QD402_REVIEW, QD287_HEMIS -> {
-                if (role != UserRole.PI && role != UserRole.RESEARCH_MANAGER && role != UserRole.EXECUTIVE_BOARD) {
+                if (role != UserRole.PI && role != UserRole.RESEARCH_SPECIALIST && role != UserRole.RESEARCH_MANAGER) {
                     throw new AccessDeniedException("Vai trò hiện tại không có quyền chạy tác vụ AI này.");
                 }
             }
             case JOURNAL_TRIAGE -> {
-                if (role != UserRole.PI && role != UserRole.JOURNAL_MANAGER && role != UserRole.EXECUTIVE_BOARD) {
+                if (role != UserRole.PI && role != UserRole.JOURNAL_SPECIALIST && role != UserRole.JOURNAL_MANAGER) {
                     throw new AccessDeniedException("Vai trò hiện tại không có quyền chạy AI Sơ loại Bản thảo.");
                 }
             }
@@ -317,7 +323,7 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                     throw new BusinessRuleException("Vui lòng cung cấp nội dung bản thảo để AI sơ loại.");
                 }
                 String combined = text.trim();
-                if (current.getRole() != UserRole.PI) {
+                if (current.getRole() == UserRole.JOURNAL_SPECIALIST || current.getRole() == UserRole.JOURNAL_MANAGER) {
                     String finalAuthors = authors;
                     String finalAffil = affiliation;
                     String serverReviewers = reviewerRepository.findAllByDeletedFalseOrderByIdAsc().stream()

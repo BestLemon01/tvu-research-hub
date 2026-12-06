@@ -50,7 +50,7 @@ public class JournalManuscriptController {
     }
 
     @Operation(summary = "Submit a new journal manuscript")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL)
+    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL_SPECIALIST)
     @PostMapping("/manuscripts")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> createManuscript(
             @Valid @RequestBody CreateManuscriptRequest request
@@ -59,8 +59,8 @@ public class JournalManuscriptController {
                 .body(ApiResponse.created("Đã tiếp nhận bản thảo mới", journalService.createManuscript(request)));
     }
 
-    @Operation(summary = "Update manuscript title/content (owning PI or Journal Manager)")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL)
+    @Operation(summary = "Update manuscript title/content (owning PI or Journal Specialist)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL_SPECIALIST)
     @PutMapping("/manuscripts/{id}")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> updateManuscript(
             @PathVariable Long id,
@@ -69,8 +69,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật nội dung bản thảo", journalService.updateManuscript(id, request)));
     }
 
-    @Operation(summary = "Update editorial step with state-machine guard (Journal Manager only)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @Operation(summary = "Update editorial step with state-machine and role-split guard (Specialist steps 1-9/11, Editor-in-Chief step 9->10)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_STAFF)
     @PatchMapping("/manuscripts/{id}/step")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> updateStep(
             @PathVariable Long id,
@@ -79,8 +79,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật tiến độ bản thảo", journalService.updateStep(id, request)));
     }
 
-    @Operation(summary = "Assign peer reviewer with deterministic COI check (Journal Manager only)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @Operation(summary = "Assign peer reviewer with deterministic COI check (Journal Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_SPECIALIST)
     @PostMapping("/manuscripts/{id}/assign-reviewer")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> assignReviewer(
             @PathVariable Long id,
@@ -89,8 +89,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã phân công chuyên gia phản biện", journalService.assignReviewer(id, request)));
     }
 
-    @Operation(summary = "Unassign a peer reviewer from a manuscript before Step 10 (Journal Manager only)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @Operation(summary = "Unassign a peer reviewer from a manuscript before Step 10 (Journal Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_SPECIALIST)
     @DeleteMapping("/manuscripts/{id}/reviewers/{reviewerId}")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> unassignReviewer(
             @PathVariable Long id,
@@ -99,8 +99,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã gỡ phân công chuyên gia phản biện", journalService.unassignReviewer(id, reviewerId)));
     }
 
-    @Operation(summary = "Record blinded peer-review synthesis & round recommendation (Journal Manager only)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @Operation(summary = "Record blinded peer-review synthesis & round recommendation (Journal Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_SPECIALIST)
     @PostMapping("/manuscripts/{id}/review-synthesis")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> saveReviewSynthesis(
             @PathVariable Long id,
@@ -116,7 +116,7 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok(journalService.getTimeline(id)));
     }
 
-    @Operation(summary = "Two-way sync Chiều 2: publish DOI at step 12, update linked project, and stage QĐ 287/HEMIS output")
+    @Operation(summary = "Two-way sync Chiều 2: publish DOI at step 12, update linked project, and stage QĐ 287/HEMIS output (Journal Manager only)")
     @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
     @PostMapping("/manuscripts/{id}/publish-doi")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> publishDoi(
@@ -133,8 +133,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok(crossrefService.verifyDoi(doi)));
     }
 
-    @Operation(summary = "Reject a journal manuscript with reason (Journal Manager or Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @Operation(summary = "Reject a journal manuscript with reason (Journal Manager only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
     @PostMapping("/manuscripts/{id}/reject")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> rejectManuscript(
             @PathVariable Long id,
@@ -143,8 +143,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã từ chối đăng bản thảo", journalService.rejectManuscript(id, request)));
     }
 
-    @Operation(summary = "Withdraw a journal manuscript (owning PI before step 10, or Journal Manager / Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @Operation(summary = "Withdraw a journal manuscript (owning PI before step 10, or Journal Manager)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL_MANAGER)
     @PostMapping("/manuscripts/{id}/withdraw")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> withdrawManuscript(
             @PathVariable Long id,
@@ -153,8 +153,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã rút bản thảo bài báo", journalService.withdrawManuscript(id, request)));
     }
 
-    @Operation(summary = "Create a peer reviewer profile (Journal Manager or Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @Operation(summary = "Create a peer reviewer profile (Journal Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_SPECIALIST)
     @PostMapping("/reviewers")
     public ResponseEntity<ApiResponse<ReviewerResponse>> createReviewer(
             @Valid @RequestBody UpsertReviewerRequest request
@@ -163,8 +163,8 @@ public class JournalManuscriptController {
                 .body(ApiResponse.created("Đã thêm chuyên gia phản biện mới", journalService.createReviewer(request)));
     }
 
-    @Operation(summary = "Update a peer reviewer profile (Journal Manager or Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @Operation(summary = "Update a peer reviewer profile (Journal Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_SPECIALIST)
     @PutMapping("/reviewers/{id}")
     public ResponseEntity<ApiResponse<ReviewerResponse>> updateReviewer(
             @PathVariable Long id,
@@ -173,8 +173,8 @@ public class JournalManuscriptController {
         return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật chuyên gia phản biện", journalService.updateReviewer(id, request)));
     }
 
-    @Operation(summary = "Delete an unused peer reviewer profile (Journal Manager or Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @Operation(summary = "Delete an unused peer reviewer profile (Journal Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_SPECIALIST)
     @DeleteMapping("/reviewers/{id}")
     public ResponseEntity<ApiResponse<Void>> deleteReviewer(@PathVariable Long id) {
         journalService.deleteReviewer(id);

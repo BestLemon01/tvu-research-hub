@@ -124,10 +124,12 @@ class SecurityAuditRegressionTest {
     }
 
     @Test
-    @DisplayName("Should redact assignedReviewers for PI (double-blind privacy) while showing them to Journal Manager")
+    @DisplayName("Should redact assignedReviewers for PI and non-journal roles (double-blind privacy) while showing them to Journal staff")
     void testDoubleBlindReviewerPrivacyForPi() throws Exception {
         String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String execToken = loginAs("oanh.nh", DataInitializer.DEFAULT_DEMO_PASSWORD);
 
         MvcResult created = mockMvc.perform(post("/api/v1/manuscripts")
                         .header("Authorization", "Bearer " + piToken)
@@ -146,7 +148,7 @@ class SecurityAuditRegressionTest {
                 .path("data").path("id").asLong();
 
         mockMvc.perform(post("/api/v1/manuscripts/" + msId + "/assign-reviewer")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reviewerId\":1,\"acknowledgeCoiWarning\":false}"))
                 .andExpect(status().isOk())
@@ -165,12 +167,36 @@ class SecurityAuditRegressionTest {
             }
         }
         assertTrue(found);
+
+        MvcResult execView = mockMvc.perform(get("/api/v1/manuscripts")
+                        .header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        for (JsonNode item : objectMapper.readTree(execView.getResponse().getContentAsString()).path("data")) {
+            if (item.path("id").asLong() == msId) {
+                assertEquals(0, item.path("assignedReviewers").size(), "Executive Board must not see blind reviewer identities");
+            }
+        }
+
+        MvcResult jmView = mockMvc.perform(get("/api/v1/manuscripts")
+                        .header("Authorization", "Bearer " + jmToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        boolean jmSaw = false;
+        for (JsonNode item : objectMapper.readTree(jmView.getResponse().getContentAsString()).path("data")) {
+            if (item.path("id").asLong() == msId) {
+                jmSaw = item.path("assignedReviewers").size() == 1;
+            }
+        }
+        assertTrue(jmSaw, "Journal Manager should view assignedReviewers");
     }
 
     @Test
-    @DisplayName("Should restrict MCP journal.check_coi to Journal Manager and Executive Board")
+    @DisplayName("Should restrict MCP journal.check_coi to Journal Specialist and Journal Manager")
     void testMcpCheckCoiRbac() throws Exception {
         String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String execToken = loginAs("oanh.nh", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
 
         String rpc = """
@@ -192,6 +218,19 @@ class SecurityAuditRegressionTest {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/mcp")
+                        .header("Authorization", "Bearer " + execToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rpc))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/mcp")
+                        .header("Authorization", "Bearer " + jsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rpc))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.result.severity").isNotEmpty());
+
+        mockMvc.perform(post("/api/v1/mcp")
                         .header("Authorization", "Bearer " + jmToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(rpc))
@@ -202,7 +241,7 @@ class SecurityAuditRegressionTest {
     @Test
     @DisplayName("Should forbid Step-12 rollback, reviewer assignment at Step 10+, and PI edits on archived projects")
     void testWorkflowImmutabilityGuards() throws Exception {
-        String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
 
         Long publishedMsId = manuscriptRepository.findByCodeIgnoreCaseAndDeletedFalse("MS-2026-009")
@@ -210,14 +249,14 @@ class SecurityAuditRegressionTest {
 
         // Step 12 -> 11 rollback must fail
         mockMvc.perform(patch("/api/v1/manuscripts/" + publishedMsId + "/step")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nextStep\":11}"))
                 .andExpect(status().isBadRequest());
 
         // Assigning reviewer to Step 12 published manuscript must fail
         mockMvc.perform(post("/api/v1/manuscripts/" + publishedMsId + "/assign-reviewer")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reviewerId\":1,\"acknowledgeCoiWarning\":false}"))
                 .andExpect(status().isBadRequest());

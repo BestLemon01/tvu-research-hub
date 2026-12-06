@@ -73,7 +73,7 @@ public class StubAiGatewayImpl implements IAiGateway {
                 - **Mâu thuẫn Mục tiêu – Sản phẩm:** %s
 
                 ## 3. Dự thảo Thông báo Mẫu TMP-04 / Hành động đề xuất
-                > Kính gửi Chủ nhiệm đề tài, Phòng KHCN-ĐMST đề nghị bổ sung các hạng mục nêu trên trong vòng 05 ngày làm việc để đủ điều kiện trình Hội đồng xét duyệt theo QĐ 402.
+                > Kính gửi Chủ nhiệm đề tài, Phòng KH,CN&ĐMST đề nghị bổ sung các hạng mục nêu trên trong vòng 05 ngày làm việc để đủ điều kiện trình Hội đồng xét duyệt theo QĐ 402.
                 """.formatted(
                 recommendation,
                 missing.size(),
@@ -147,7 +147,7 @@ public class StubAiGatewayImpl implements IAiGateway {
                 - Các sản phẩm thiếu mã DOI hoặc số Quyết định nghiệm thu được gắn cờ yêu cầu bổ sung trước kỳ báo cáo Bộ GD&ĐT.
                 - Dữ liệu xuất CSV đã tự động gắn UTF-8 BOM và chống CSV Formula Injection.
 
-                ## 3. Hành động đề xuất cho Phòng KHCN-ĐMST
+                ## 3. Hành động đề xuất cho Phòng KH,CN&ĐMST
                 - Rà soát các bản ghi ở trạng thái `Chờ thẩm định` (bao gồm bài báo đồng bộ Chiều 2 từ Tạp chí) và xác nhận đạt trước khi xuất file HEMIS.
                 """;
 
@@ -177,7 +177,7 @@ public class StubAiGatewayImpl implements IAiGateway {
                 ## 3. Đề xuất 03 chỉ đạo trọng tâm trong tuần cho Ban Giám hiệu
                 1. **Đôn đốc tiến độ QĐ 402:** Gửi công văn nhắc việc đối với các đề tài quá hạn nộp báo cáo định kỳ.
                 2. **Tháo gỡ nghẽn phản biện Tạp chí:** Thư ký Tòa soạn nhắc hạn hoặc bổ sung phản biện dự phòng cho bài quá 14 ngày.
-                3. **Chốt sổ QĐ 287 & HEMIS:** Phòng KHCN-ĐMST hoàn tất thẩm định các dòng `Chờ thẩm định` trước khi xuất CSV nộp Bộ GD&ĐT.
+                3. **Chốt sổ QĐ 287 & HEMIS:** Phòng KH,CN&ĐMST hoàn tất thẩm định các dòng `Chờ thẩm định` trước khi xuất CSV nộp Bộ GD&ĐT.
                 """;
 
         Map<String, Object> out = new LinkedHashMap<>();

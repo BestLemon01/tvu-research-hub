@@ -58,45 +58,37 @@ const NAV_ITEMS: Array<{
 ];
 
 const SANDBOX_ROLE_LABELS: Record<AdminUserRecord['role'], string> = {
-  PI: 'Chủ nhiệm đề tài (PI)',
-  RESEARCH_MANAGER: 'Quản lý NCKH (Phòng KHCN)',
-  JOURNAL_MANAGER: 'Quản lý Tạp chí (Tòa soạn)',
-  EXECUTIVE_BOARD: 'Ban Giám hiệu / Quản trị',
+  PI: 'Chủ nhiệm đề tài',
+  RESEARCH_SPECIALIST: 'Chuyên viên Phòng KH,CN&ĐMST',
+  RESEARCH_MANAGER: 'Quản lý KH&CN (Trưởng phòng)',
+  JOURNAL_SPECIALIST: 'Chuyên viên Tạp chí Khoa học',
+  JOURNAL_MANAGER: 'Quản lý Tạp chí (Tổng Biên tập)',
+  EXECUTIVE_BOARD: 'Ban Giám hiệu',
+  SYSTEM_ADMIN: 'Quản trị hệ thống',
 };
 
 function createInitialSandboxUsers(): AdminUserRecord[] {
   const roleMap: Record<UserRoleKey, AdminUserRecord['role']> = {
     pi: 'PI',
+    research_specialist: 'RESEARCH_SPECIALIST',
     research_manager: 'RESEARCH_MANAGER',
+    journal_specialist: 'JOURNAL_SPECIALIST',
     journal_manager: 'JOURNAL_MANAGER',
     executive_board: 'EXECUTIVE_BOARD',
+    system_admin: 'SYSTEM_ADMIN',
   };
-  return [
-    ...SANDBOX_ACCOUNTS.map((acc, idx) => ({
-      id: `sb-u-${idx + 1}`,
-      username: acc.username ?? acc.id,
-      fullName: acc.fullName,
-      title: acc.title,
-      unit: acc.unit,
-      lecturerCode: acc.lecturerCode ?? `GV-SB-00${idx + 1}`,
-      role: roleMap[acc.role],
-      roleLabel: SANDBOX_ROLE_LABELS[roleMap[acc.role]],
-      active: true,
-      tokenVersion: 0,
-    })),
-    {
-      id: 'sb-u-admin',
-      username: 'admin.tvu',
-      fullName: 'Quản trị Hệ thống TVU',
-      title: 'Quản trị Hệ thống · Ban Giám hiệu',
-      unit: 'Ban Giám hiệu',
-      lecturerCode: 'GV-ADMIN-001',
-      role: 'EXECUTIVE_BOARD',
-      roleLabel: SANDBOX_ROLE_LABELS.EXECUTIVE_BOARD,
-      active: true,
-      tokenVersion: 0,
-    },
-  ];
+  return SANDBOX_ACCOUNTS.map((acc, idx) => ({
+    id: `sb-u-${idx + 1}`,
+    username: acc.username ?? acc.id,
+    fullName: acc.fullName,
+    title: acc.title,
+    unit: acc.unit,
+    lecturerCode: acc.lecturerCode ?? `GV-SB-00${idx + 1}`,
+    role: roleMap[acc.role],
+    roleLabel: SANDBOX_ROLE_LABELS[roleMap[acc.role]],
+    active: true,
+    tokenVersion: 0,
+  }));
 }
 
 function neutralizeCsv(val: string | number): string {
@@ -294,7 +286,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 - **Tòa soạn 12 bước:** MS-2026-016 đang ở Bước 6 quá 14 ngày (19 ngày).
 
 ### 2. Ba chỉ đạo ưu tiên tuần này
-1. Phòng KHCN-ĐMST đôn đốc báo cáo tiến độ TVU-2026-03 và kích hoạt Liên thông Chiều 1 cho TVU-2026-04.
+1. Phòng KH,CN&ĐMST đôn đốc báo cáo tiến độ TVU-2026-03 và kích hoạt Liên thông Chiều 1 cho TVU-2026-04.
 2. Tòa soạn Tạp chí nhắc phiếu phản biện MS-2026-016 và cấp DOI Chiều 2 cho MS-2026-014.
 3. Rà soát thẩm định các dòng QĐ 287 còn ở trạng thái \`Chờ thẩm định\` trước kỳ xuất HEMIS.`;
           structuredJson = { mode: 'sandbox_dry_run', priorityActions: 3 };
@@ -580,7 +572,11 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
             : mss.find((m) => m.id === entityId)?.code;
         if (!code) return [];
         const matched = logs.filter((l) => l.recordCode.includes(code));
-        if (entityType === 'MANUSCRIPT' && user.role === 'pi') {
+        if (
+          entityType === 'MANUSCRIPT' &&
+          user.role !== 'journal_specialist' &&
+          user.role !== 'journal_manager'
+        ) {
           return matched.map((l) => {
             const combined = `${l.aiProposalSummary} ${l.humanAction}`.toLowerCase();
             if (combined.includes('phản biện') || combined.includes('coi')) {
@@ -661,10 +657,13 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   );
 
   const visibleManuscripts = useMemo(() => {
-    if (activeAccount.role !== 'pi') return manuscripts;
-    return manuscripts
-      .filter((m) => m.ownerUsername === activeAccount.username)
-      .map((m) => ({ ...m, assignedReviewers: [] }));
+    const canSeeReviewers =
+      activeAccount.role === 'journal_specialist' || activeAccount.role === 'journal_manager';
+    const base =
+      activeAccount.role === 'pi'
+        ? manuscripts.filter((m) => m.ownerUsername === activeAccount.username)
+        : manuscripts;
+    return canSeeReviewers ? base : base.map((m) => ({ ...m, assignedReviewers: [] }));
   }, [activeAccount, manuscripts]);
 
   const visibleOutputs = useMemo(

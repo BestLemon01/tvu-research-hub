@@ -100,7 +100,11 @@ export function QD287HemisView({
     abortRef.current?.abort();
     setAiResult(null);
     setAiError(null);
-    if (activeAccount.role === 'journal_manager') {
+    if (
+      activeAccount.role === 'journal_manager' ||
+      activeAccount.role === 'journal_specialist' ||
+      activeAccount.role === 'system_admin'
+    ) {
       return () => abortRef.current?.abort();
     }
     const controller = new AbortController();
@@ -323,9 +327,14 @@ export function QD287HemisView({
     }
   };
 
+  const canRunQd287AI =
+    activeAccount.role === 'pi' ||
+    activeAccount.role === 'research_specialist' ||
+    activeAccount.role === 'research_manager';
+
   const canModifyRow = (row: ResearchOutputRecord): boolean => {
-    if (activeAccount.permissions.canApproveOutputQD287) return true;
-    return activeAccount.role === 'pi' && row.status !== 'Đã thẩm định';
+    if (row.status === 'Đã thẩm định') return false;
+    return Boolean(activeAccount.permissions.canEditOutputQD287) || activeAccount.role === 'pi';
   };
 
   const quotaPct = Math.min(100, Math.round((summaryStats.approvedHours / ANNUAL_QUOTA_HOURS) * 100));
@@ -806,26 +815,30 @@ export function QD287HemisView({
             </p>
           </div>
 
-          <textarea
-            rows={3}
-            value={rawInput}
-            onChange={(e) => setRawInput(e.target.value)}
-            className="field-input font-mono text-[13px] leading-relaxed bg-[var(--g-main)]/60 focus:bg-white"
-            placeholder="(Tùy chọn) Dán danh sách minh chứng hoặc ghi chú cần kiểm tra chéo thêm..."
-          />
+          {canRunQd287AI && (
+            <>
+              <textarea
+                rows={3}
+                value={rawInput}
+                onChange={(e) => setRawInput(e.target.value)}
+                className="field-input font-mono text-[13px] leading-relaxed bg-[var(--g-main)]/60 focus:bg-white"
+                placeholder="(Tùy chọn) Dán danh sách minh chứng hoặc ghi chú cần kiểm tra chéo thêm..."
+              />
 
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={() => void handleRunAIQD287()}
-              disabled={isAnalyzing}
-              className={activeAccount.permissions.canAddOutputQD287 ? 'btn-secondary' : 'btn-primary'}
-            >
-              <span>
-                {isAnalyzing ? 'Đang đối soát bằng AI...' : 'Đối soát bằng AI'}
-              </span>
-            </button>
-          </div>
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => void handleRunAIQD287()}
+                  disabled={isAnalyzing}
+                  className={
+                    activeAccount.permissions.canAddOutputQD287 ? 'btn-secondary' : 'btn-primary'
+                  }
+                >
+                  <span>{isAnalyzing ? 'Đang đối soát bằng AI...' : 'Đối soát bằng AI'}</span>
+                </button>
+              </div>
+            </>
+          )}
         </section>
 
         <AIReportPanel
@@ -981,7 +994,7 @@ export function QD287HemisView({
           {editingOutput?.status === 'Yêu cầu bổ sung' && (
             <div className="callout-ledger callout-ledger--action text-[13px]">
               Sau khi lưu chỉnh sửa, sản phẩm sẽ tự động chuyển về trạng thái{' '}
-              <span className="font-medium">Chờ thẩm định</span> để Phòng KHCN-ĐMST xem xét lại.
+              <span className="font-medium">Chờ thẩm định</span> để Phòng KH,CN&amp;ĐMST xem xét lại.
             </div>
           )}
 

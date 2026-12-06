@@ -107,9 +107,9 @@ public class Qd287HemisServiceImpl implements IQd287HemisService {
             if (!current.getUsername().equalsIgnoreCase(entity.getOwnerUsername())) {
                 throw new AccessDeniedException("Giảng viên chỉ được chỉnh sửa sản phẩm NCKH của chính mình.");
             }
-            if (entity.getStatus() == OutputStatus.DA_THAM_DINH) {
-                throw new BusinessRuleException("Sản phẩm đã thẩm định đạt, giảng viên không thể tự chỉnh sửa.");
-            }
+        }
+        if (entity.getStatus() == OutputStatus.DA_THAM_DINH) {
+            throw new BusinessRuleException("Sản phẩm đã thẩm định đạt, không thể chỉnh sửa.");
         }
 
         if (StringUtils.hasText(request.getTitle())) {
@@ -150,7 +150,7 @@ public class Qd287HemisServiceImpl implements IQd287HemisService {
                 "Quy đổi QĐ 287",
                 saved.getLecturerCode(),
                 "Cập nhật khai báo sản phẩm NCKH (" + saved.getConvertedHours() + " giờ).",
-                current.getRole() == UserRole.PI ? "Giảng viên cập nhật & gửi thẩm định lại" : "Quản lý NCKH điều chỉnh bản ghi QĐ 287"
+                current.getRole() == UserRole.PI ? "Giảng viên cập nhật & gửi thẩm định lại" : "Chuyên viên Phòng KH,CN&ĐMST điều chỉnh bản ghi QĐ 287"
         );
         return ResearchOutputResponse.from(saved);
     }
@@ -209,9 +209,9 @@ public class Qd287HemisServiceImpl implements IQd287HemisService {
             if (!current.getUsername().equalsIgnoreCase(entity.getOwnerUsername())) {
                 throw new AccessDeniedException("Giảng viên chỉ được xóa sản phẩm NCKH của chính mình.");
             }
-            if (entity.getStatus() == OutputStatus.DA_THAM_DINH) {
-                throw new BusinessRuleException("Sản phẩm đã thẩm định đạt, giảng viên không thể tự xóa.");
-            }
+        }
+        if (entity.getStatus() == OutputStatus.DA_THAM_DINH) {
+            throw new BusinessRuleException("Sản phẩm đã thẩm định đạt, không thể xóa.");
         }
         entity.setDeleted(true);
         outputRepository.save(entity);
@@ -219,7 +219,7 @@ public class Qd287HemisServiceImpl implements IQd287HemisService {
                 "Quy đổi QĐ 287",
                 entity.getLecturerCode(),
                 "Xóa bản ghi khai báo sản phẩm \"" + entity.getTitle() + "\".",
-                current.getRole() == UserRole.PI ? "Giảng viên hủy kê khai chưa duyệt" : "Quản lý NCKH xóa bản ghi QĐ 287"
+                current.getRole() == UserRole.PI ? "Giảng viên hủy kê khai chưa duyệt" : "Chuyên viên Phòng KH,CN&ĐMST xóa bản ghi QĐ 287"
         );
     }
 

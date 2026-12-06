@@ -113,6 +113,7 @@ class ProjectJournalAndSyncWorkflowTest {
     @Test
     @DisplayName("Journal 12-step guard blocks skipping 1->12, blocks self-COI, and Chiều 2 creates CHO_THAM_DINH output without duplicates")
     void testJournalStateMachineCoiAndChieu2() throws Exception {
+        String jsToken = loginAs("chuyenvien.tapchi");
         String jmToken = loginAs("mai.dtt");
         String rmToken = loginAs("son.nq");
 
@@ -120,15 +121,15 @@ class ProjectJournalAndSyncWorkflowTest {
 
         // Block jumping from step 2 -> step 12
         mockMvc.perform(patch("/api/v1/manuscripts/" + ms1.getId() + "/step")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nextStep\":12}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("nhảy cóc")));
 
-        // Valid step 2 -> 3
+        // Valid step 2 -> 3 by Journal Specialist
         mockMvc.perform(patch("/api/v1/manuscripts/" + ms1.getId() + "/step")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nextStep\":3}"))
                 .andExpect(status().isOk())
@@ -139,7 +140,7 @@ class ProjectJournalAndSyncWorkflowTest {
                 .filter(ReviewerEntity::isInternalTvu)
                 .findFirst().orElseThrow();
         mockMvc.perform(post("/api/v1/manuscripts/" + ms1.getId() + "/assign-reviewer")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reviewerId\":" + tvuReviewer.getId() + ",\"acknowledgeCoiWarning\":false}"))
                 .andExpect(status().isBadRequest());
@@ -196,6 +197,7 @@ class ProjectJournalAndSyncWorkflowTest {
     @DisplayName("PI data isolation (anti-IDOR), PI self-edit revision loop, manager checklist update, and dashboard telemetry")
     void testPiIsolationRevisionChecklistAndDashboard() throws Exception {
         String piToken = loginAs("nghi.nt");
+        String rsToken = loginAs("chuyenvien.khcn");
         String rmToken = loginAs("son.nq");
         String execToken = loginAs("oanh.nh");
 
@@ -232,7 +234,7 @@ class ProjectJournalAndSyncWorkflowTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.rawDossierText").value(org.hamcrest.Matchers.containsString("Trưởng khoa")));
 
-        // PI cannot update checklist; Research Manager CAN
+        // PI and Research Manager cannot edit daily checklist; Research Specialist CAN
         mockMvc.perform(patch("/api/v1/research-projects/" + ownPrj.getId() + "/checklist/c3")
                         .header("Authorization", "Bearer " + piToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -241,6 +243,12 @@ class ProjectJournalAndSyncWorkflowTest {
 
         mockMvc.perform(patch("/api/v1/research-projects/" + ownPrj.getId() + "/checklist/c3")
                         .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DAT\",\"note\":\"Trưởng phòng không sửa trực tiếp checklist\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/research-projects/" + ownPrj.getId() + "/checklist/c3")
+                        .header("Authorization", "Bearer " + rsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"DAT\",\"note\":\"Đã nhận bản cứng có dấu xác nhận\"}"))
                 .andExpect(status().isOk())

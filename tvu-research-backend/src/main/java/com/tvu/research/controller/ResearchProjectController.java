@@ -49,7 +49,7 @@ public class ResearchProjectController {
     }
 
     @Operation(summary = "Register a new QĐ 402 research project")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_SPECIALIST)
     @PostMapping
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> create(
             @Valid @RequestBody CreateProjectRequest request
@@ -58,8 +58,8 @@ public class ResearchProjectController {
                 .body(ApiResponse.created("Đã tiếp nhận hồ sơ đề tài mới", projectService.createProject(request)));
     }
 
-    @Operation(summary = "Update project dossier / metadata (owning PI or Research Manager)")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @Operation(summary = "Update project dossier / metadata (owning PI or Research Specialist)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_SPECIALIST)
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> update(
             @PathVariable Long id,
@@ -68,8 +68,8 @@ public class ResearchProjectController {
         return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật hồ sơ đề tài", projectService.updateProject(id, request)));
     }
 
-    @Operation(summary = "Update a QĐ 402 checklist component status/note (Research Manager only)")
-    @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
+    @Operation(summary = "Update a QĐ 402 checklist component status/note (Research Specialist only)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_SPECIALIST)
     @PatchMapping("/{id}/checklist/{itemCode}")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> updateChecklistItem(
             @PathVariable Long id,
@@ -90,8 +90,8 @@ public class ResearchProjectController {
         return ResponseEntity.ok(ApiResponse.ok("Đã phê duyệt chuyển giai đoạn đề tài", projectService.advanceStage(id, request)));
     }
 
-    @Operation(summary = "Request deadline extension for a QĐ 402 project (owning PI or Research Manager)")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @Operation(summary = "Request deadline extension for a QĐ 402 project (owning PI or Research Specialist)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_SPECIALIST)
     @PostMapping("/{id}/request-extension")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> requestExtension(
             @PathVariable Long id,
@@ -100,8 +100,8 @@ public class ResearchProjectController {
         return ResponseEntity.ok(ApiResponse.ok("Đã gửi đề nghị gia hạn đề tài", projectService.requestExtension(id, request)));
     }
 
-    @Operation(summary = "Approve or reject a pending deadline extension (Research Manager or Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_RESEARCH_OR_EXEC)
+    @Operation(summary = "Approve or reject a pending deadline extension (Research Manager only)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
     @PostMapping("/{id}/decide-extension")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> decideExtension(
             @PathVariable Long id,
@@ -120,8 +120,8 @@ public class ResearchProjectController {
         return ResponseEntity.ok(ApiResponse.ok(projectService.getTimeline(id)));
     }
 
-    @Operation(summary = "Request dossier revision using Form TMP-04 (Research Manager only)")
-    @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
+    @Operation(summary = "Request dossier revision using Form TMP-04 (Research Specialist or Manager)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_STAFF)
     @PostMapping("/{id}/request-revision")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> requestRevision(
             @PathVariable Long id,
@@ -132,15 +132,15 @@ public class ResearchProjectController {
     }
 
     @Operation(summary = "Two-way sync Chiều 1: transfer accepted project metadata to Journal Manuscript (requires Nghiệm thu+)")
-    @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_STAFF)
     @PostMapping("/{id}/sync-to-journal")
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> syncToJournal(@PathVariable Long id) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created("Liên thông Chiều 1 thành công", projectService.syncProjectToJournal(id)));
     }
 
-    @Operation(summary = "Reject / fail a QĐ 402 research project with explicit reason (Research Manager or Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_RESEARCH_OR_EXEC)
+    @Operation(summary = "Reject / fail a QĐ 402 research project with explicit reason (Research Manager only)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
     @PostMapping("/{id}/reject")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> reject(
             @PathVariable Long id,
@@ -149,8 +149,8 @@ public class ResearchProjectController {
         return ResponseEntity.ok(ApiResponse.ok("Đã từ chối hồ sơ đề tài", projectService.rejectProject(id, request)));
     }
 
-    @Operation(summary = "Withdraw a QĐ 402 research project (owning PI before Nghiệm thu, or Research Manager / Executive Board)")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @Operation(summary = "Withdraw a QĐ 402 research project (owning PI before Nghiệm thu, or Research Manager)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_MANAGER)
     @PostMapping("/{id}/withdraw")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> withdraw(
             @PathVariable Long id,

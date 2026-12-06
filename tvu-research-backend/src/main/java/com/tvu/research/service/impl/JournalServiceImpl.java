@@ -56,11 +56,12 @@ public class JournalServiceImpl implements IJournalService {
     public List<JournalManuscriptResponse> listManuscripts() {
         UserPrincipal current = SecurityUtils.currentUser();
         boolean isPi = current.getRole() == UserRole.PI;
+        boolean canSeeReviewers = canSeeReviewerIdentity(current.getRole());
         List<JournalManuscriptEntity> list = isPi
                 ? manuscriptRepository.findAllByOwnerUsernameIgnoreCaseAndDeletedFalseOrderByIdDesc(current.getUsername())
                 : manuscriptRepository.findAllByDeletedFalseOrderByIdDesc();
         return list.stream()
-                .map(m -> JournalManuscriptResponse.from(m, !isPi))
+                .map(m -> JournalManuscriptResponse.from(m, canSeeReviewers))
                 .toList();
     }
 
@@ -125,13 +126,17 @@ public class JournalServiceImpl implements IJournalService {
                         : "Cập nhật thông tin / nội dung bản thảo",
                 submittedRevision
                         ? "Chuyển tự động sang Bước 9: Thẩm định sau sửa"
-                        : (isPi ? "Tác giả bổ sung & lưu lại bản thảo" : "Thư ký Tòa soạn cập nhật hồ sơ bản thảo")
+                        : (isPi ? "Tác giả bổ sung & lưu lại bản thảo" : "Chuyên viên Tạp chí Khoa học cập nhật hồ sơ bản thảo")
         );
-        return JournalManuscriptResponse.from(saved, !isPi);
+        return JournalManuscriptResponse.from(saved, canSeeReviewerIdentity(current.getRole()));
     }
 
     private boolean isManuscriptOwnedBy(JournalManuscriptEntity ms, UserPrincipal current) {
         return current.getUsername().equalsIgnoreCase(ms.getOwnerUsername());
+    }
+
+    private boolean canSeeReviewerIdentity(UserRole role) {
+        return role == UserRole.JOURNAL_SPECIALIST || role == UserRole.JOURNAL_MANAGER;
     }
 
     @Override
@@ -205,6 +210,21 @@ public class JournalServiceImpl implements IJournalService {
         }
 
         validateStepTransition(currentStep, targetStep);
+
+        UserRole currentRole = SecurityUtils.currentUser().getRole();
+        if (currentStep == 9 && targetStep == 10) {
+            if (currentRole != UserRole.JOURNAL_MANAGER) {
+                throw new AccessDeniedException("Chỉ Quản lý Tạp chí (Tổng Biên tập) mới có quyền phê duyệt Duyệt đăng số (Bước 10).");
+            }
+        } else if (currentStep >= 10 && targetStep >= 10) {
+            if (currentRole != UserRole.JOURNAL_SPECIALIST && currentRole != UserRole.JOURNAL_MANAGER) {
+                throw new AccessDeniedException("Không có quyền thao tác bước biên tập dàn trang.");
+            }
+        } else {
+            if (currentRole != UserRole.JOURNAL_SPECIALIST) {
+                throw new AccessDeniedException("Thao tác chuyển bước biên tập chi tiết hằng ngày thuộc phạm vi Chuyên viên Tạp chí Khoa học.");
+            }
+        }
 
         ms.setStep(targetStep);
         ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
@@ -356,6 +376,7 @@ public class JournalServiceImpl implements IJournalService {
     public List<AuditLogResponse> getTimeline(Long manuscriptId) {
         UserPrincipal current = SecurityUtils.currentUser();
         boolean isPi = current.getRole() == UserRole.PI;
+        boolean canSeeReviewers = canSeeReviewerIdentity(current.getRole());
         JournalManuscriptEntity ms = manuscriptRepository.findByIdAndDeletedFalse(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
         if (isPi && !isManuscriptOwnedBy(ms, current)) {
@@ -364,7 +385,7 @@ public class JournalServiceImpl implements IJournalService {
         return auditLogRepository.findTimelineByRecordCode(ms.getCode()).stream()
                 .map(entity -> {
                     AuditLogResponse res = AuditLogResponse.from(entity);
-                    if (!isPi) {
+                    if (canSeeReviewers) {
                         return res;
                     }
                     String action = res.getHumanAction() == null ? "" : res.getHumanAction();
@@ -529,8 +550,8 @@ public class JournalServiceImpl implements IJournalService {
     public JournalManuscriptResponse withdrawManuscript(Long manuscriptId, CloseRecordRequest request) {
         UserPrincipal current = SecurityUtils.currentUser();
         boolean isPi = current.getRole() == UserRole.PI;
-        if (current.getRole() == UserRole.RESEARCH_MANAGER) {
-            throw new AccessDeniedException("Quản lý NCKH không có quyền rút bản thảo Tạp chí.");
+        if (!isPi && current.getRole() != UserRole.JOURNAL_MANAGER) {
+            throw new AccessDeniedException("Chỉ Tác giả hoặc Quản lý Tạp chí (Tổng Biên tập) mới có quyền rút bản thảo Tạp chí.");
         }
         JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));

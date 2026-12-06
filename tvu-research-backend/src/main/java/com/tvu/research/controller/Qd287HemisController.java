@@ -39,7 +39,7 @@ public class Qd287HemisController {
     }
 
     @Operation(summary = "Declare a research output (hours calculated deterministically on server)")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_SPECIALIST)
     @PostMapping
     public ResponseEntity<ApiResponse<ResearchOutputResponse>> create(
             @Valid @RequestBody CreateResearchOutputRequest request
@@ -48,8 +48,8 @@ public class Qd287HemisController {
                 .body(ApiResponse.created("Đã khai báo sản phẩm KH&CN chờ thẩm định", qd287HemisService.createOutput(request)));
     }
 
-    @Operation(summary = "Update an unapproved research output (owning PI or Research Manager)")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @Operation(summary = "Update an unapproved research output (owning PI or Research Specialist)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_SPECIALIST)
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<ResearchOutputResponse>> update(
             @PathVariable Long id,
@@ -75,8 +75,8 @@ public class Qd287HemisController {
         return ResponseEntity.ok(ApiResponse.ok("Đã chuyển sang Yêu cầu bổ sung minh chứng", qd287HemisService.rejectOutput(id, request)));
     }
 
-    @Operation(summary = "Delete a QĐ 287 output (owning PI if unapproved, or Research Manager)")
-    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @Operation(summary = "Delete an unapproved QĐ 287 output (owning PI or Research Specialist)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH_SPECIALIST)
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         qd287HemisService.deleteOutput(id);
@@ -84,7 +84,7 @@ public class Qd287HemisController {
     }
 
     @Operation(summary = "Export approved HEMIS CSV with UTF-8 BOM and formula-injection defense")
-    @PreAuthorize(RoleConstants.HAS_RESEARCH_OR_EXEC)
+    @PreAuthorize(RoleConstants.HAS_HEMIS_EXPORTER)
     @GetMapping("/export-csv")
     public ResponseEntity<byte[]> exportCsv(
             @RequestParam(defaultValue = "BBKH") HemisSheet sheet,

@@ -81,8 +81,8 @@ public class McpServiceImpl implements IMcpService {
             }
             case "journal.check_coi" -> {
                 UserRole role = SecurityUtils.currentUser().getRole();
-                if (role != UserRole.JOURNAL_MANAGER && role != UserRole.EXECUTIVE_BOARD) {
-                    throw new AccessDeniedException("Chỉ Quản lý Tạp chí hoặc Ban Giám hiệu được gọi công cụ kiểm tra COI.");
+                if (role != UserRole.JOURNAL_SPECIALIST && role != UserRole.JOURNAL_MANAGER) {
+                    throw new AccessDeniedException("Chỉ Chuyên viên hoặc Quản lý Tạp chí mới được gọi công cụ kiểm tra COI.");
                 }
                 Long msId = toLong(args.get("manuscriptId"));
                 Long revId = toLong(args.get("reviewerId"));

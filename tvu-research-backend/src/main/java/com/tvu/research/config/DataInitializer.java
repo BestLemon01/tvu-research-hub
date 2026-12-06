@@ -78,12 +78,12 @@ public class DataInitializer implements CommandLineRunner {
                 .username(normalizedUsername)
                 .passwordHash(passwordEncoder.encode(bootstrapAdminPassword))
                 .fullName(bootstrapAdminFullName.trim())
-                .title("Quản trị Hệ thống · Ban Giám hiệu")
-                .unit("Ban Giám hiệu")
+                .title("Quản trị Hệ thống")
+                .unit("Quản trị Hệ thống")
                 .lecturerCode("GV-ADMIN-001")
-                .role(UserRole.EXECUTIVE_BOARD)
+                .role(UserRole.SYSTEM_ADMIN)
                 .build());
-        log.info("Bootstrapped initial production EXECUTIVE_BOARD account '{}'", normalizedUsername);
+        log.info("Bootstrapped initial production SYSTEM_ADMIN account '{}'", normalizedUsername);
     }
 
     private void seedUsers() {
@@ -103,8 +103,8 @@ public class DataInitializer implements CommandLineRunner {
                             .username("son.nq")
                             .passwordHash(encoded)
                             .fullName("PGS. TS Ngô Quang Sơn")
-                            .title("Trưởng phòng Quản lý KH&CN")
-                            .unit("Phòng KHCN-ĐMST")
+                            .title("Trưởng phòng KH,CN&ĐMST")
+                            .unit("Phòng KH,CN&ĐMST")
                             .lecturerCode("GV-KHCN-001")
                             .role(UserRole.RESEARCH_MANAGER)
                             .build(),
@@ -112,8 +112,8 @@ public class DataInitializer implements CommandLineRunner {
                             .username("mai.dtt")
                             .passwordHash(encoded)
                             .fullName("ThS. Đặng Thị Thanh Mai")
-                            .title("Thư ký Tòa soạn Tạp chí KH")
-                            .unit("Tòa soạn Tạp chí ĐH Trưng Vương")
+                            .title("Tổng Biên tập Tạp chí Khoa học")
+                            .unit("Tạp chí Khoa học")
                             .lecturerCode("GV-TCKH-001")
                             .role(UserRole.JOURNAL_MANAGER)
                             .build(),
@@ -127,7 +127,29 @@ public class DataInitializer implements CommandLineRunner {
                             .role(UserRole.EXECUTIVE_BOARD)
                             .build()
             ));
-            log.info("Seeded 4 TVU ResearchHub accounts");
+            log.info("Seeded base TVU ResearchHub accounts");
+        }
+        if (!userRepository.existsByUsernameIgnoreCase("chuyenvien.khcn")) {
+            userRepository.save(UserEntity.builder()
+                    .username("chuyenvien.khcn")
+                    .passwordHash(encoded)
+                    .fullName("TS. Nguyễn Khắc Thiện")
+                    .title("Chuyên viên Phòng KH,CN&ĐMST")
+                    .unit("Phòng KH,CN&ĐMST")
+                    .lecturerCode("GV-KHCN-002")
+                    .role(UserRole.RESEARCH_SPECIALIST)
+                    .build());
+        }
+        if (!userRepository.existsByUsernameIgnoreCase("chuyenvien.tapchi")) {
+            userRepository.save(UserEntity.builder()
+                    .username("chuyenvien.tapchi")
+                    .passwordHash(encoded)
+                    .fullName("ThS. Lê Minh Phương")
+                    .title("Chuyên viên Tạp chí Khoa học")
+                    .unit("Tạp chí Khoa học")
+                    .lecturerCode("GV-TCKH-002")
+                    .role(UserRole.JOURNAL_SPECIALIST)
+                    .build());
         }
         if (!userRepository.existsByUsernameIgnoreCase("admin.tvu")) {
             String adminCode = userRepository.existsByLecturerCodeIgnoreCase("GV-ADMIN-001")
@@ -137,12 +159,12 @@ public class DataInitializer implements CommandLineRunner {
                     .username("admin.tvu")
                     .passwordHash(encoded)
                     .fullName("Quản trị Hệ thống TVU")
-                    .title("Quản trị Hệ thống · Ban Giám hiệu")
-                    .unit("Ban Giám hiệu")
+                    .title("Quản trị Hệ thống")
+                    .unit("Quản trị Hệ thống")
                     .lecturerCode(adminCode)
-                    .role(UserRole.EXECUTIVE_BOARD)
+                    .role(UserRole.SYSTEM_ADMIN)
                     .build());
-            log.info("Seeded local dev EXECUTIVE_BOARD account 'admin.tvu'");
+            log.info("Seeded local dev SYSTEM_ADMIN account 'admin.tvu'");
         }
     }
 
@@ -266,7 +288,7 @@ public class DataInitializer implements CommandLineRunner {
                         .academicTitle("Tiến sĩ")
                         .affiliation("Trường Đại học Trưng Vương")
                         .internalTvu(true)
-                        .unit("Phòng KHCN-ĐMST")
+                        .unit("Phòng KH,CN&ĐMST")
                         .narrowSpecialtiesJson(JsonListUtil.toJson(List.of("Thư ký HĐ tuyển chọn QĐ 597", "Quản lý đề tài KH&CN & Cuộc thi AI QĐ 754")))
                         .keywordsJson(JsonListUtil.toJson(List.of("QĐ 597", "QĐ 754", "KHCN-ĐMST")))
                         .activeReviews(1)
@@ -445,7 +467,7 @@ public class DataInitializer implements CommandLineRunner {
                 .authors("TS. Nguyễn Khắc Thiện, ThS. Trịnh Minh Trường")
                 .correspondingAuthor("TS. Nguyễn Khắc Thiện")
                 .ownerUsername("son.nq")
-                .affiliation("Phòng KHCN-ĐMST, Trường Đại học Trưng Vương")
+                .affiliation("Phòng KH,CN&ĐMST, Trường Đại học Trưng Vương")
                 .field("Trí tuệ nhân tạo & Quản trị đại học")
                 .step(6)
                 .submittedDate(today.minusDays(18))
@@ -733,7 +755,7 @@ public class DataInitializer implements CommandLineRunner {
                 .title("Ứng dụng trí tuệ nhân tạo hỗ trợ kiểm tra thể thức văn bản và chức năng nhiệm vụ đơn vị theo QĐ 329 & QĐ 754")
                 .principalInvestigator("TS. Nguyễn Khắc Thiện")
                 .ownerUsername("son.nq")
-                .unit("Phòng KHCN-ĐMST")
+                .unit("Phòng KH,CN&ĐMST")
                 .field("Trí tuệ nhân tạo & Quản trị hành chính")
                 .stage(Qd402Stage.GIAO_NHIEM_VU)
                 .startDate(today.minusDays(30))
@@ -752,7 +774,7 @@ public class DataInitializer implements CommandLineRunner {
                 .title("Chuẩn hóa quy trình tuyển chọn, thẩm định và nghiệm thu đề tài KH&CN cấp trường theo QĐ 402 & QĐ 597")
                 .principalInvestigator("PGS.TS. Hoàng Minh Thảo")
                 .ownerUsername("son.nq")
-                .unit("Phòng KHCN-ĐMST")
+                .unit("Phòng KH,CN&ĐMST")
                 .field("Quản lý Khoa học & Công nghệ")
                 .stage(Qd402Stage.NGHIEM_THU)
                 .startDate(today.minusDays(340))
@@ -914,7 +936,7 @@ public class DataInitializer implements CommandLineRunner {
                         .lecturerName("TS. Nguyễn Khắc Thiện")
                         .lecturerCode("GV-KHCN-002")
                         .ownerUsername("son.nq")
-                        .unit("Phòng KHCN-ĐMST")
+                        .unit("Phòng KH,CN&ĐMST")
                         .title("Bộ tiêu chí đánh giá sản phẩm Cuộc thi Ứng dụng trí tuệ nhân tạo (AI) theo QĐ 754/QĐ-ĐHTV")
                         .category(Qd287Category.TECHNICAL_INITIATIVE)
                         .baseHours(Qd287Category.TECHNICAL_INITIATIVE.getBaseHours())

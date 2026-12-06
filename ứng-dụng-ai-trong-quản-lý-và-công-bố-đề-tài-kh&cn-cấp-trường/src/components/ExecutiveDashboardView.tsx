@@ -469,7 +469,7 @@ export function ExecutiveDashboardView({
           </div>
           {!activeAccount.permissions.canRunExecutiveAI && (
             <span className="text-[13px] text-[var(--muted)]">
-              Dành cho Ban Giám hiệu và Phòng KHCN-ĐMST.
+              Dành cho Ban Giám hiệu và Quản lý KH&amp;CN (Trưởng phòng KH,CN&amp;ĐMST).
             </span>
           )}
         </div>

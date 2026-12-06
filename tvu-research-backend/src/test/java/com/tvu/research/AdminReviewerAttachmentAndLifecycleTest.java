@@ -59,37 +59,41 @@ class AdminReviewerAttachmentAndLifecycleTest {
     }
 
     @Test
-    @DisplayName("Admin Console: only EXECUTIVE_BOARD can manage users; role change/lock/reset revokes old JWT; self-lock blocked")
+    @DisplayName("Admin Console: only SYSTEM_ADMIN can manage users (EXECUTIVE_BOARD/PI get 403); role change/lock/reset revokes old JWT; self-lock blocked")
     void adminUserLifecycleAndTokenRevocation() throws Exception {
+        String adminToken = loginAs("admin.tvu", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String execToken = loginAs("oanh.nh", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
 
-        // Non-exec forbidden
+        // Non-admin (PI and EXECUTIVE_BOARD) forbidden
         mockMvc.perform(get("/api/v1/admin/users")
                         .header("Authorization", "Bearer " + piToken))
                 .andExpect(status().isForbidden());
-
-        // Exec lists users
         mockMvc.perform(get("/api/v1/admin/users")
                         .header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isForbidden());
+
+        // System Admin lists users
+        mockMvc.perform(get("/api/v1/admin/users")
+                        .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").isNotEmpty());
 
-        // Exec creates new RESEARCH_MANAGER
+        // System Admin creates new RESEARCH_SPECIALIST
         MvcResult createdRes = mockMvc.perform(post("/api/v1/admin/users")
-                        .header("Authorization", "Bearer " + execToken)
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {
                                   "username": "staff.new01",
                                   "password": "InitPass@2026!",
                                   "fullName": "ThS. Phạm Văn Mới",
-                                  "unit": "Phòng KHCN-ĐMST",
-                                  "role": "RESEARCH_MANAGER"
+                                  "unit": "Phòng KH,CN&ĐMST",
+                                  "role": "RESEARCH_SPECIALIST"
                                 }
                                 """))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.data.role").value("RESEARCH_MANAGER"))
+                .andExpect(jsonPath("$.data.role").value("RESEARCH_SPECIALIST"))
                 .andReturn();
         long newUserId = objectMapper.readTree(createdRes.getResponse().getContentAsString())
                 .path("data").path("id").asLong();
@@ -98,7 +102,7 @@ class AdminReviewerAttachmentAndLifecycleTest {
 
         // Admin resets password -> old token must fail with 401
         mockMvc.perform(post("/api/v1/admin/users/" + newUserId + "/reset-password")
-                        .header("Authorization", "Bearer " + execToken)
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"newPassword\":\"ResetPass@2026!\"}"))
                 .andExpect(status().isOk());
@@ -111,7 +115,7 @@ class AdminReviewerAttachmentAndLifecycleTest {
 
         // Admin disables user -> fresh token invalidated & login returns 403
         mockMvc.perform(patch("/api/v1/admin/users/" + newUserId)
-                        .header("Authorization", "Bearer " + execToken)
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\":false}"))
                 .andExpect(status().isOk())
@@ -127,23 +131,25 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .andExpect(status().isForbidden());
 
         // Self-lock & self-demote blocked
-        UserEntity execUser = userRepository.findByUsernameIgnoreCaseAndDeletedFalse("oanh.nh").orElseThrow();
-        mockMvc.perform(patch("/api/v1/admin/users/" + execUser.getId())
-                        .header("Authorization", "Bearer " + execToken)
+        UserEntity adminUser = userRepository.findByUsernameIgnoreCaseAndDeletedFalse("admin.tvu").orElseThrow();
+        mockMvc.perform(patch("/api/v1/admin/users/" + adminUser.getId())
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"active\":false}"))
                 .andExpect(status().isBadRequest());
-        mockMvc.perform(patch("/api/v1/admin/users/" + execUser.getId())
-                        .header("Authorization", "Bearer " + execToken)
+        mockMvc.perform(patch("/api/v1/admin/users/" + adminUser.getId())
+                        .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"role\":\"PI\"}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    @DisplayName("Reviewer Catalog CRUD: Journal Manager can create/update/delete unused reviewer; PI gets 403")
+    @DisplayName("Reviewer Catalog CRUD: only JOURNAL_SPECIALIST can create/update/delete unused reviewer; PI/JM/EXEC get 403")
     void reviewerCrudAndPermissions() throws Exception {
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String execToken = loginAs("oanh.nh", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
 
         String body = """
@@ -163,9 +169,19 @@ class AdminReviewerAttachmentAndLifecycleTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/reviewers")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/reviewers")
+                        .header("Authorization", "Bearer " + execToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isForbidden());
 
         MvcResult created = mockMvc.perform(post("/api/v1/reviewers")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
@@ -175,14 +191,14 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .path("data").path("id").asLong();
 
         mockMvc.perform(put("/api/v1/reviewers/" + rvId)
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body.replace("PGS.TS. Đặng Minh Tuấn", "GS.TS. Đặng Minh Tuấn")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.name").value("GS.TS. Đặng Minh Tuấn"));
 
         mockMvc.perform(delete("/api/v1/reviewers/" + rvId)
-                        .header("Authorization", "Bearer " + jmToken))
+                        .header("Authorization", "Bearer " + jsToken))
                 .andExpect(status().isOk());
     }
 
@@ -267,6 +283,7 @@ class AdminReviewerAttachmentAndLifecycleTest {
     @DisplayName("Lifecycle Reject/Withdraw: locks project & manuscript mutations and excludes from Dashboard alerts")
     void projectAndManuscriptRejectWithdrawGuards() throws Exception {
         String rmToken = loginAs("son.nq", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
         String execToken = loginAs("oanh.nh", DataInitializer.DEFAULT_DEMO_PASSWORD);
 
@@ -275,6 +292,13 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .filter(p -> "TVU-2026-03".equals(p.getCode()))
                 .findFirst().orElseThrow();
         String prjStageLabel = prj.getStage().getLabel();
+
+        // Executive Board is supervisory only -> 403 on reject
+        mockMvc.perform(post("/api/v1/research-projects/" + prj.getId() + "/reject")
+                        .header("Authorization", "Bearer " + execToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"BGH không có quyền từ chối trực tiếp.\"}"))
+                .andExpect(status().isForbidden());
 
         MvcResult dashBeforeRes = mockMvc.perform(get("/api/v1/dashboard/summary")
                         .header("Authorization", "Bearer " + execToken))
@@ -301,6 +325,13 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .filter(m -> "MS-2026-016".equals(m.getCode()))
                 .findFirst().orElseThrow();
 
+        // Executive Board forbidden from rejecting manuscript
+        mockMvc.perform(post("/api/v1/manuscripts/" + ms.getId() + "/reject")
+                        .header("Authorization", "Bearer " + execToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"BGH không có quyền từ chối bài báo.\"}"))
+                .andExpect(status().isForbidden());
+
         mockMvc.perform(post("/api/v1/manuscripts/" + ms.getId() + "/withdraw")
                         .header("Authorization", "Bearer " + jmToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -310,7 +341,7 @@ class AdminReviewerAttachmentAndLifecycleTest {
 
         // Post-withdrawal step change MUST fail with 400
         mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"nextStep\":7}"))
                 .andExpect(status().isBadRequest());

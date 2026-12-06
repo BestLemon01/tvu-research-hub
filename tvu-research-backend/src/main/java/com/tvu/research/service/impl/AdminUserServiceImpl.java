@@ -65,9 +65,12 @@ public class AdminUserServiceImpl implements IAdminUserService {
 
         String defaultTitle = switch (role) {
             case PI -> "Giảng viên · Chủ nhiệm Đề tài";
-            case RESEARCH_MANAGER -> "Chuyên viên Phòng KHCN-ĐMST";
-            case JOURNAL_MANAGER -> "Thư ký Tòa soạn Tạp chí KH";
-            case EXECUTIVE_BOARD -> "Ban Giám hiệu / Quản trị Hệ thống";
+            case RESEARCH_SPECIALIST -> "Chuyên viên Phòng KH,CN&ĐMST";
+            case RESEARCH_MANAGER -> "Trưởng phòng KH,CN&ĐMST";
+            case JOURNAL_SPECIALIST -> "Chuyên viên Tạp chí Khoa học";
+            case JOURNAL_MANAGER -> "Tổng Biên tập Tạp chí Khoa học";
+            case EXECUTIVE_BOARD -> "Ban Giám hiệu Trường ĐH Trưng Vương";
+            case SYSTEM_ADMIN -> "Quản trị Hệ thống";
         };
 
         UserEntity created = UserEntity.builder()
@@ -114,8 +117,8 @@ public class AdminUserServiceImpl implements IAdminUserService {
 
         if (StringUtils.hasText(request.getRole())) {
             UserRole nextRole = parseRole(request.getRole());
-            if (isSelf && nextRole != UserRole.EXECUTIVE_BOARD) {
-                throw new BusinessRuleException("Không thể tự hạ quyền tài khoản Quản trị đang đăng nhập.");
+            if (isSelf && nextRole != UserRole.SYSTEM_ADMIN) {
+                throw new BusinessRuleException("Không thể tự hạ quyền tài khoản Quản trị hệ thống đang đăng nhập.");
             }
             if (user.getRole() != nextRole) {
                 user.setRole(nextRole);
@@ -176,6 +179,6 @@ public class AdminUserServiceImpl implements IAdminUserService {
                 .filter(r -> r.name().equalsIgnoreCase(trimmed) || r.getFrontendKey().equalsIgnoreCase(trimmed))
                 .findFirst()
                 .orElseThrow(() -> new BusinessRuleException(
-                        "Vai trò không hợp lệ (PI, RESEARCH_MANAGER, JOURNAL_MANAGER, EXECUTIVE_BOARD): " + raw));
+                        "Vai trò không hợp lệ (PI, RESEARCH_SPECIALIST, RESEARCH_MANAGER, JOURNAL_SPECIALIST, JOURNAL_MANAGER, EXECUTIVE_BOARD, SYSTEM_ADMIN): " + raw));
     }
 }

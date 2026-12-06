@@ -116,7 +116,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
               </span>
               <span className="hidden md:inline text-[14px] text-[var(--muted)]">
                 {' '}
-                · Phòng KHCN-ĐMST &amp; Tạp chí Khoa học
+                · Phòng KH,CN&ĐMST &amp; Tạp chí Khoa học
               </span>
             </div>
           </div>
@@ -251,7 +251,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
                   </button>
 
                   <p className="text-[13px] text-[var(--muted)] leading-relaxed pt-1">
-                    Cán bộ Phòng KHCN-ĐMST, Tòa soạn và Ban Giám hiệu dùng tài khoản do Quản trị hệ
+                    Cán bộ Phòng KH,CN&ĐMST, Tòa soạn và Ban Giám hiệu dùng tài khoản do Quản trị hệ
                     thống cấp.
                   </p>
                 </form>
@@ -410,7 +410,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
 
                     <div className="py-3 flex items-center justify-between gap-4 text-[var(--muted)]">
                       <span>05. Nhật ký thẩm định &amp; Lưu trữ hồ sơ gốc</span>
-                      <span className="font-mono text-[13px] shrink-0">Phòng KHCN-ĐMST</span>
+                      <span className="font-mono text-[13px] shrink-0">Phòng KH,CN&ĐMST</span>
                     </div>
                   </div>
                 </div>

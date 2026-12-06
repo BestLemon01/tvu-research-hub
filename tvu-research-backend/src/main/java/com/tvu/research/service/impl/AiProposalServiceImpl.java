@@ -127,10 +127,10 @@ public class AiProposalServiceImpl implements IAiProposalService {
 
     private void enforceProposalModuleAuthority(String targetModule, UserRole role) {
         if ("QD402".equals(targetModule) && role != UserRole.RESEARCH_MANAGER) {
-            throw new AccessDeniedException("Chỉ Quản lý NCKH mới có quyền phê duyệt đề xuất AI của Phân hệ QĐ 402.");
+            throw new AccessDeniedException("Chỉ Quản lý KH&CN (Trưởng phòng) mới có quyền phê duyệt đề xuất AI của Phân hệ Đề tài KH&CN.");
         }
         if ("JOURNAL".equals(targetModule) && role != UserRole.JOURNAL_MANAGER) {
-            throw new AccessDeniedException("Chỉ Quản lý Tạp chí mới có quyền phê duyệt đề xuất AI của Phân hệ Tạp chí.");
+            throw new AccessDeniedException("Chỉ Quản lý Tạp chí (Tổng Biên tập) mới có quyền phê duyệt đề xuất AI của Phân hệ Xuất bản Tạp chí.");
         }
     }
 

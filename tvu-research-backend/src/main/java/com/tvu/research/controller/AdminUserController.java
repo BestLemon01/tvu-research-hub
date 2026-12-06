@@ -21,8 +21,8 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/admin/users")
 @RequiredArgsConstructor
-@PreAuthorize(RoleConstants.HAS_EXECUTIVE_BOARD)
-@Tag(name = "Admin User Management", description = "Executive Board user provisioning, role assignment, lock/unlock, and password reset")
+@PreAuthorize(RoleConstants.HAS_SYSTEM_ADMIN)
+@Tag(name = "Admin User Management", description = "System Administrator user provisioning, role assignment, lock/unlock, and password reset")
 public class AdminUserController {
 
     private final IAdminUserService adminUserService;

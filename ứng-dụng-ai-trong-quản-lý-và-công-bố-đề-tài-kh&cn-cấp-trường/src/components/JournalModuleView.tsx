@@ -123,8 +123,14 @@ export function JournalModuleView({
 }: JournalModuleViewProps) {
   const canOpenDirectory = Boolean(
     activeAccount.role !== 'pi' &&
-      (activeAccount.permissions.canManageReviewers || activeAccount.permissions.canAssignReviewers),
+      (activeAccount.permissions.canViewReviewers ||
+        activeAccount.permissions.canManageReviewers ||
+        activeAccount.permissions.canAssignReviewers),
   );
+  const canRunJournalAI =
+    activeAccount.role === 'pi' ||
+    activeAccount.role === 'journal_specialist' ||
+    activeAccount.role === 'journal_manager';
 
   const [viewMode, setViewMode] = useState<'manuscripts' | 'reviewers'>('manuscripts');
   const [stepFilter, setStepFilter] = useState<'ALL' | 'TRIAGE' | 'REVIEW' | 'PUBLISH' | 'CLOSED'>(
@@ -296,8 +302,27 @@ export function JournalModuleView({
     Boolean(selectedMs) &&
     !isClosed &&
     selectedMs!.step < 12 &&
-    (activeAccount.permissions.canManageJournalSteps ||
+    (Boolean(activeAccount.permissions.canEditManuscript) ||
       (activeAccount.role === 'pi' && selectedMs!.step < 10));
+
+  const canTransitionStep = (currentStep: number, targetStep: number): boolean => {
+    if (isClosed || currentStep >= 12) return false;
+    const validJump =
+      targetStep === currentStep + 1 ||
+      targetStep === currentStep - 1 ||
+      ((currentStep === 7 || currentStep === 9) && targetStep === 8);
+    if (!validJump) return false;
+    if (currentStep === 9 && targetStep === 10) {
+      return Boolean(activeAccount.permissions.canApproveJournalPublication);
+    }
+    if (currentStep >= 10 && targetStep >= 10) {
+      return Boolean(
+        activeAccount.permissions.canManageJournalSteps ||
+          activeAccount.permissions.canApproveJournalPublication,
+      );
+    }
+    return Boolean(activeAccount.permissions.canManageJournalSteps);
+  };
 
   const lockedReviewerAssignment = Boolean(
     !selectedMs || selectedMs.step >= 10 || isClosed,
@@ -421,7 +446,7 @@ export function JournalModuleView({
       titleEn: editTitleEn.trim(),
       rawManuscriptText: manuscriptInput.trim(),
     };
-    if (activeAccount.permissions.canManageJournalSteps) {
+    if (activeAccount.permissions.canEditManuscript) {
       if (editTitleVi.trim()) payload.titleVi = editTitleVi.trim();
       if (editAuthors.trim()) payload.authors = editAuthors.trim();
       if (editAffiliation.trim()) payload.affiliation = editAffiliation.trim();
@@ -531,7 +556,7 @@ export function JournalModuleView({
       selectedMs &&
         ((activeTab === 'workflow' &&
           !isClosed &&
-          ((selectedMs.step < 12 && activeAccount.permissions.canManageJournalSteps) ||
+          ((selectedMs.step < 12 && canTransitionStep(selectedMs.step, selectedMs.step + 1)) ||
             doiIsPrimary)) ||
           (activeTab === 'review' &&
             !isClosed &&
@@ -541,7 +566,7 @@ export function JournalModuleView({
               (activeAccount.role !== 'pi' &&
                 activeAccount.permissions.canManageJournalSteps &&
                 Boolean(onSaveReviewSynthesis)))) ||
-          activeTab === 'manuscript_ai'),
+          (activeTab === 'manuscript_ai' && canRunJournalAI)),
     );
 
   return (
@@ -558,7 +583,9 @@ export function JournalModuleView({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {viewMode === 'reviewers' && canOpenDirectory && onCreateReviewer && (
+          {viewMode === 'reviewers' &&
+            Boolean(activeAccount.permissions.canManageReviewers) &&
+            onCreateReviewer && (
             <button
               type="button"
               onClick={openCreateReviewerDrawer}
@@ -661,36 +688,40 @@ export function JournalModuleView({
                         {rev.activeReviews}
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1.5">
-                          {onUpdateReviewer && (
-                            <button
-                              type="button"
-                              onClick={() => openEditReviewerDrawer(rev)}
-                              className="btn-secondary btn-sm"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                              <span>Sửa</span>
-                            </button>
-                          )}
-                          {onDeleteReviewer && (
-                            <button
-                              type="button"
-                              disabled={rev.activeReviews > 0 || busyAction !== null}
-                              onClick={() =>
-                                void runBusy(`del-rev-${rev.id}`, () => onDeleteReviewer(rev.id))
-                              }
-                              title={
-                                rev.activeReviews > 0
-                                  ? 'Không thể xóa chuyên gia đang được phân công phản biện'
-                                  : 'Xóa chuyên gia khỏi danh mục'
-                              }
-                              className="btn-secondary btn-sm text-[var(--muted)] hover:text-[#9E2A2B]"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                              <span>Xóa</span>
-                            </button>
-                          )}
-                        </div>
+                        {activeAccount.permissions.canManageReviewers ? (
+                          <div className="inline-flex items-center gap-1.5">
+                            {onUpdateReviewer && (
+                              <button
+                                type="button"
+                                onClick={() => openEditReviewerDrawer(rev)}
+                                className="btn-secondary btn-sm"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                <span>Sửa</span>
+                              </button>
+                            )}
+                            {onDeleteReviewer && (
+                              <button
+                                type="button"
+                                disabled={rev.activeReviews > 0 || busyAction !== null}
+                                onClick={() =>
+                                  void runBusy(`del-rev-${rev.id}`, () => onDeleteReviewer(rev.id))
+                                }
+                                title={
+                                  rev.activeReviews > 0
+                                    ? 'Không thể xóa chuyên gia đang được phân công phản biện'
+                                    : 'Xóa chuyên gia khỏi danh mục'
+                                }
+                                className="btn-secondary btn-sm text-[var(--muted)] hover:text-[#9E2A2B]"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                <span>Xóa</span>
+                              </button>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[13px] text-[var(--muted)]">Chỉ xem</span>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -972,9 +1003,8 @@ export function JournalModuleView({
                                 Hiện tại: {JOURNAL_12_STEPS[selectedMs.step - 1]}
                               </p>
                             </div>
-                            {activeAccount.permissions.canManageJournalSteps &&
-                              selectedMs.step < 12 &&
-                              !isClosed && (
+                            {selectedMs.step < 12 &&
+                              canTransitionStep(selectedMs.step, selectedMs.step + 1) && (
                                 <button
                                   type="button"
                                   disabled={busyAction !== null}
@@ -990,7 +1020,9 @@ export function JournalModuleView({
                                 >
                                   {busyAction === 'nextStep'
                                     ? 'Đang chuyển...'
-                                    : `Chuyển sang Bước ${selectedMs.step + 1}`}
+                                    : selectedMs.step === 9
+                                      ? 'Duyệt đăng số (Bước 10)'
+                                      : `Chuyển sang Bước ${selectedMs.step + 1}`}
                                 </button>
                               )}
                           </div>
@@ -1001,14 +1033,7 @@ export function JournalModuleView({
                               const stepNum = (idx + 1) as JournalStepIndex;
                               const active = selectedMs.step === stepNum;
                               const passed = stepNum < selectedMs.step;
-                              const allowedJump =
-                                activeAccount.permissions.canManageJournalSteps &&
-                                !isClosed &&
-                                selectedMs.step < 12 &&
-                                (stepNum === selectedMs.step + 1 ||
-                                  stepNum === selectedMs.step - 1 ||
-                                  ((selectedMs.step === 7 || selectedMs.step === 9) &&
-                                    stepNum === 8));
+                              const allowedJump = canTransitionStep(selectedMs.step, stepNum);
                               const cleanLabel = label.replace(/^\d+\.\s*/, '');
                               return (
                                 <button
@@ -1215,12 +1240,9 @@ export function JournalModuleView({
                         {/* Reject / Withdraw */}
                         {!isClosed &&
                           selectedMs.step < 12 &&
-                          ((onRejectManuscript &&
-                            (activeAccount.permissions.canRejectManuscript ||
-                              activeAccount.permissions.canManageJournalSteps)) ||
+                          ((onRejectManuscript && Boolean(activeAccount.permissions.canRejectManuscript)) ||
                             (onWithdrawManuscript &&
                               (activeAccount.role === 'journal_manager' ||
-                                activeAccount.role === 'executive_board' ||
                                 (activeAccount.role === 'pi' &&
                                   selectedMs.ownerUsername === activeAccount.username &&
                                   selectedMs.step < 10)))) && (
@@ -1228,7 +1250,6 @@ export function JournalModuleView({
                               <div className="flex flex-wrap items-center justify-end gap-2">
                                 {onWithdrawManuscript &&
                                   (activeAccount.role === 'journal_manager' ||
-                                    activeAccount.role === 'executive_board' ||
                                     (activeAccount.role === 'pi' &&
                                       selectedMs.ownerUsername === activeAccount.username &&
                                       selectedMs.step < 10)) && (
@@ -1245,8 +1266,7 @@ export function JournalModuleView({
                                     </button>
                                   )}
                                 {onRejectManuscript &&
-                                  (activeAccount.permissions.canRejectManuscript ||
-                                    activeAccount.permissions.canManageJournalSteps) && (
+                                  Boolean(activeAccount.permissions.canRejectManuscript) && (
                                     <button
                                       type="button"
                                       disabled={busyAction !== null}
@@ -1825,18 +1845,20 @@ export function JournalModuleView({
                                 <span>{savingMs ? 'Đang lưu...' : 'Lưu chỉnh sửa'}</span>
                               </button>
                             )}
-                            <button
-                              type="button"
-                              onClick={() => void handleRunAITriage()}
-                              disabled={isAnalyzing || !manuscriptInput.trim()}
-                              className="btn-primary"
-                            >
-                              <span>
-                                {isAnalyzing
-                                  ? 'Đang sơ loại bản thảo...'
-                                  : 'Sơ loại & gợi ý phản biện AI'}
-                              </span>
-                            </button>
+                            {canRunJournalAI && (
+                              <button
+                                type="button"
+                                onClick={() => void handleRunAITriage()}
+                                disabled={isAnalyzing || !manuscriptInput.trim()}
+                                className="btn-primary"
+                              >
+                                <span>
+                                  {isAnalyzing
+                                    ? 'Đang sơ loại bản thảo...'
+                                    : 'Sơ loại & gợi ý phản biện AI'}
+                                </span>
+                              </button>
+                            )}
                           </div>
                         </div>
 
@@ -1859,7 +1881,10 @@ export function JournalModuleView({
                           promptInjectionDetected={aiResult?.promptInjectionDetected ?? false}
                           proposalId={aiResult?.proposalId ?? null}
                           proposalStatus={aiResult?.proposalStatus ?? null}
-                          canConfirmProposal={activeAccount.permissions.canManageJournalSteps}
+                          canConfirmProposal={Boolean(
+                            activeAccount.permissions.canConfirmProposalJournal ??
+                              activeAccount.permissions.canPublishAndSyncDoi,
+                          )}
                           onConfirmProposal={onConfirmProposal}
                           onRejectProposal={onRejectProposal}
                           onRetry={() => void handleRunAITriage()}

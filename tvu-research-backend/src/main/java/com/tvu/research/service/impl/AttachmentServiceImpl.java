@@ -169,8 +169,8 @@ public class AttachmentServiceImpl implements IAttachmentService {
                     throw new AccessDeniedException("Bạn chỉ được truy cập tệp minh chứng của đề tài do mình làm chủ nhiệm.");
                 }
                 if (writeAccess) {
-                    if (current.getRole() == UserRole.JOURNAL_MANAGER) {
-                        throw new AccessDeniedException("Quản lý Tạp chí không có quyền thay đổi tệp minh chứng đề tài QĐ 402.");
+                    if (current.getRole() != UserRole.PI && current.getRole() != UserRole.RESEARCH_SPECIALIST) {
+                        throw new AccessDeniedException("Chỉ Chủ nhiệm đề tài hoặc Chuyên viên Phòng KH,CN&ĐMST mới có quyền thay đổi tệp minh chứng đề tài.");
                     }
                     if (project.effectiveLifecycleStatus() != RecordLifecycleStatus.ACTIVE) {
                         throw new BusinessRuleException("Đề tài đã kết thúc (" + project.effectiveLifecycleStatus().getLabel() + "), không thể thay đổi tệp đính kèm.");
@@ -191,8 +191,8 @@ public class AttachmentServiceImpl implements IAttachmentService {
                     throw new AccessDeniedException("Bạn chỉ được truy cập tệp đính kèm của bản thảo do chính mình nộp.");
                 }
                 if (writeAccess) {
-                    if (current.getRole() == UserRole.RESEARCH_MANAGER) {
-                        throw new AccessDeniedException("Quản lý NCKH không có quyền thay đổi tệp đính kèm của bản thảo Tạp chí.");
+                    if (current.getRole() != UserRole.PI && current.getRole() != UserRole.JOURNAL_SPECIALIST) {
+                        throw new AccessDeniedException("Chỉ Tác giả hoặc Chuyên viên Tạp chí Khoa học mới có quyền thay đổi tệp đính kèm của bản thảo Tạp chí.");
                     }
                     if (ms.effectiveLifecycleStatus() != RecordLifecycleStatus.ACTIVE) {
                         throw new BusinessRuleException("Bản thảo đã kết thúc (" + ms.effectiveLifecycleStatus().getLabel() + "), không thể thay đổi tệp đính kèm.");
@@ -214,11 +214,11 @@ public class AttachmentServiceImpl implements IAttachmentService {
                     throw new AccessDeniedException("Bạn chỉ được truy cập tệp minh chứng QĐ 287 của chính mình.");
                 }
                 if (writeAccess) {
-                    if (current.getRole() == UserRole.JOURNAL_MANAGER) {
-                        throw new AccessDeniedException("Quản lý Tạp chí không có quyền thay đổi tệp minh chứng QĐ 287.");
+                    if (current.getRole() != UserRole.PI && current.getRole() != UserRole.RESEARCH_SPECIALIST) {
+                        throw new AccessDeniedException("Chỉ Giảng viên sở hữu hoặc Chuyên viên Phòng KH,CN&ĐMST mới có quyền thay đổi tệp minh chứng QĐ 287.");
                     }
-                    if (isPi && out.getStatus() == OutputStatus.DA_THAM_DINH) {
-                        throw new BusinessRuleException("Sản phẩm QĐ 287 đã thẩm định đạt, giảng viên không thể thêm/xóa minh chứng.");
+                    if (out.getStatus() == OutputStatus.DA_THAM_DINH) {
+                        throw new BusinessRuleException("Sản phẩm QĐ 287 đã thẩm định đạt, không thể thêm/xóa minh chứng.");
                     }
                 }
                 yield "QD287-" + out.getId();

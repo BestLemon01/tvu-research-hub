@@ -90,10 +90,13 @@ export function AIGovernanceView({
           reviewerId: firstRev ? Number(firstRev.id) : 0,
         },
       },
-      disabled: !firstMs || !firstRev,
+      disabled:
+        !firstMs ||
+        !firstRev ||
+        (activeAccount.role !== 'journal_specialist' && activeAccount.role !== 'journal_manager'),
       desc:
         firstMs && firstRev
-          ? `Kiểm tra COI (${firstMs.code} ↔ ${firstRev.name})`
+          ? `Kiểm tra COI (${firstMs.code} ↔ ${firstRev.name}) — dành cho Tạp chí`
           : 'Cần có ít nhất 01 bản thảo và 01 chuyên gia phản biện',
     },
     {
@@ -122,8 +125,16 @@ export function AIGovernanceView({
   ];
 
   const canDecide = (module: string) =>
-    (module === 'QD402' && activeAccount.permissions.canApproveProjectStage) ||
-    (module === 'JOURNAL' && activeAccount.permissions.canManageJournalSteps);
+    (module === 'QD402' &&
+      Boolean(
+        activeAccount.permissions.canConfirmProposalQD402 ??
+          activeAccount.permissions.canApproveProjectStage,
+      )) ||
+    (module === 'JOURNAL' &&
+      Boolean(
+        activeAccount.permissions.canConfirmProposalJournal ??
+          activeAccount.permissions.canPublishAndSyncDoi,
+      ));
 
   const handleDecision = async (id: string, action: 'confirm' | 'reject') => {
     setBusyId(id);

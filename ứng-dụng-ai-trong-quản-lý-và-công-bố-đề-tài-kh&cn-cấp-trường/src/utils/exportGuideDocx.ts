@@ -133,7 +133,7 @@ export async function exportUserGuideToDocx(params: {
       spacing: { after: 80 },
       children: [
         new TextRun({
-          text: 'TVU ResearchHub — Quản lý & Công bố Đề tài KH&CN Cấp trường',
+          text: 'TVU ResearchHub - Quản lý & Công bố Đề tài KH&CN Cấp trường',
           bold: true,
           size: 26,
           color: '1E3A8A',
@@ -160,7 +160,7 @@ export async function exportUserGuideToDocx(params: {
       spacing: { before: 160, after: 120 },
       children: [
         new TextRun({
-          text: 'PHẦN I. MA TRẬN PHÂN QUYỀN RBAC 04 VAI TRÒ HỆ THỐNG',
+          text: 'PHẦN I. MA TRẬN PHÂN QUYỀN 6 VAI TRÒ NGHIỆP VỤ',
           bold: true,
           size: 26,
           color: '1E3A8A',
@@ -172,7 +172,7 @@ export async function exportUserGuideToDocx(params: {
       spacing: { after: 160 },
       children: [
         new TextRun({
-          text: 'Hệ thống áp dụng xác thực JWT HS256 và phân quyền kiểm soát truy cập trên máy chủ cho 04 nhóm vai trò nghiệp vụ:',
+          text: 'Hệ thống áp dụng xác thực JWT HS256 và phân quyền kiểm soát truy cập trên máy chủ cho 6 nhóm vai trò nghiệp vụ (Quản trị hệ thống quản lý tài khoản riêng):',
           size: 22,
           font: 'Times New Roman',
         }),
@@ -308,7 +308,7 @@ export async function exportUserGuideToDocx(params: {
 
   const doc = new Document({
     creator: 'Trường Đại học Trưng Vương',
-    title: 'Hướng dẫn vận hành — TVU ResearchHub',
+    title: 'Hướng dẫn vận hành - TVU ResearchHub',
     description:
       'Tài liệu hướng dẫn vận hành hệ thống Quản lý & Công bố Đề tài KH&CN tại Trường Đại học Trưng Vương.',
     sections: [

@@ -218,21 +218,31 @@ export type ActiveNavSection =
 
 export type UserRoleKey =
   | 'pi'
+  | 'research_specialist'
   | 'research_manager'
+  | 'journal_specialist'
   | 'journal_manager'
-  | 'executive_board';
+  | 'executive_board'
+  | 'system_admin';
 
 export interface RolePermissions {
   canViewDashboard: boolean;
   canRunExecutiveAI: boolean;
   canCreateProject: boolean;
+  canEditProjectDossier?: boolean;
+  canEditChecklist?: boolean;
+  canRequestRevisionTmp04?: boolean;
   canApproveProjectStage: boolean;
   canSyncProjectToJournal: boolean;
   canSubmitManuscript: boolean;
+  canEditManuscript?: boolean;
   canManageJournalSteps: boolean;
+  canApproveJournalPublication?: boolean;
+  canViewReviewers?: boolean;
   canAssignReviewers: boolean;
   canPublishAndSyncDoi: boolean;
   canAddOutputQD287: boolean;
+  canEditOutputQD287?: boolean;
   canApproveOutputQD287: boolean;
   canExportHemis: boolean;
   canViewGovernance: boolean;
@@ -240,6 +250,8 @@ export interface RolePermissions {
   canManageReviewers?: boolean;
   canRejectProject?: boolean;
   canRejectManuscript?: boolean;
+  canConfirmProposalQD402?: boolean;
+  canConfirmProposalJournal?: boolean;
   scopeNote: string;
 }
 
@@ -296,7 +308,14 @@ export interface AdminUserRecord {
   title: string;
   unit: string;
   lecturerCode: string;
-  role: 'PI' | 'RESEARCH_MANAGER' | 'JOURNAL_MANAGER' | 'EXECUTIVE_BOARD';
+  role:
+    | 'PI'
+    | 'RESEARCH_SPECIALIST'
+    | 'RESEARCH_MANAGER'
+    | 'JOURNAL_SPECIALIST'
+    | 'JOURNAL_MANAGER'
+    | 'EXECUTIVE_BOARD'
+    | 'SYSTEM_ADMIN';
   roleLabel: string;
   active: boolean;
   tokenVersion: number;

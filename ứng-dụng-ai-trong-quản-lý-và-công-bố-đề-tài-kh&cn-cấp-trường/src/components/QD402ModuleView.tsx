@@ -284,11 +284,16 @@ export function QD402ModuleView({
     selectedProject?.lifecycleStatus === 'REJECTED' ||
     selectedProject?.lifecycleStatus === 'WITHDRAWN';
 
+  const canRunQd402AI =
+    activeAccount.role === 'pi' ||
+    activeAccount.role === 'research_specialist' ||
+    activeAccount.role === 'research_manager';
+
   const canEditDossier =
     Boolean(selectedProject) &&
     !isProjectClosed &&
     selectedProject?.stage !== 'Lưu trữ' &&
-    (activeAccount.permissions.canApproveProjectStage ||
+    (Boolean(activeAccount.permissions.canEditProjectDossier) ||
       (activeAccount.role === 'pi' &&
         selectedProject?.ownerUsername === activeAccount.username &&
         selectedProject.stage !== 'Nghiệm thu'));
@@ -298,7 +303,7 @@ export function QD402ModuleView({
     selectedProject &&
       !isProjectClosed &&
       selectedProject.stage !== 'Lưu trữ' &&
-      activeAccount.permissions.canApproveProjectStage,
+      activeAccount.permissions.canEditProjectDossier,
   );
 
   const canRequestExtension =
@@ -307,16 +312,14 @@ export function QD402ModuleView({
     selectedProject?.stage !== 'Lưu trữ' &&
     selectedProject?.extensionStatus !== 'PENDING' &&
     Boolean(onRequestExtension) &&
-    (activeAccount.permissions.canApproveProjectStage ||
+    (Boolean(activeAccount.permissions.canEditProjectDossier) ||
       (activeAccount.role === 'pi' && selectedProject?.ownerUsername === activeAccount.username));
 
   const canRejectSelected =
     Boolean(selectedProject) &&
     !isProjectClosed &&
     selectedProject?.stage !== 'Lưu trữ' &&
-    Boolean(
-      activeAccount.permissions.canRejectProject || activeAccount.permissions.canApproveProjectStage,
-    ) &&
+    Boolean(activeAccount.permissions.canRejectProject) &&
     Boolean(onRejectProject);
 
   const canWithdrawSelected =
@@ -325,7 +328,6 @@ export function QD402ModuleView({
     selectedProject?.stage !== 'Lưu trữ' &&
     Boolean(onWithdrawProject) &&
     (activeAccount.role === 'research_manager' ||
-      activeAccount.role === 'executive_board' ||
       (activeAccount.role === 'pi' &&
         selectedProject?.ownerUsername === activeAccount.username &&
         selectedProject?.stage !== 'Nghiệm thu' &&
@@ -520,8 +522,8 @@ export function QD402ModuleView({
         !isProjectClosed &&
         activeAccount.permissions.canApproveProjectStage &&
         nextStage) ||
-        activeTab === 'dossier' ||
-        activeTab === 'ai'),
+        (activeTab === 'dossier' && canEditDossier) ||
+        (activeTab === 'ai' && canRunQd402AI)),
   );
 
   return (
@@ -1025,7 +1027,7 @@ export function QD402ModuleView({
                               const draft = noteDrafts[item.id] ?? item.note ?? '';
                               const noteDirty = draft.trim() !== (item.note || '').trim();
                               const canEditItem =
-                                activeAccount.permissions.canApproveProjectStage &&
+                                Boolean(activeAccount.permissions.canEditChecklist) &&
                                 !isProjectClosed &&
                                 selectedProject.stage !== 'Lưu trữ';
                               return (
@@ -1127,108 +1129,117 @@ export function QD402ModuleView({
                           </span>{' '}
                           — đã khóa thao tác chuyển giai đoạn.
                         </div>
-                      ) : activeAccount.permissions.canApproveProjectStage ? (
+                      ) : activeAccount.permissions.canApproveProjectStage ||
+                        activeAccount.permissions.canRequestRevisionTmp04 ? (
                         <div className="space-y-3.5">
-                          {nextStage === 'Nghiệm thu' && (
-                            <div className="callout-ledger space-y-3">
-                              <div className="text-[14px] font-medium text-[var(--ink)]">
-                                Biên bản Hội đồng Nghiệm thu (tự động ghi nhận 240h QĐ 287 Sheet NV)
-                              </div>
-                              {hasC1toC6Failed && (
-                                <p className="text-[13px] text-[#9E2A2B]">
-                                  Đang có thành phần từ mục 1–6 ở trạng thái Chưa đạt. Cần hoàn
-                                  thiện trước khi phê duyệt sang Nghiệm thu.
-                                </p>
-                              )}
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                  <label className="field-label text-[13px]">
-                                    Xếp loại nghiệm thu
-                                  </label>
-                                  <select
-                                    value={acceptanceGrade}
-                                    onChange={(e) => setAcceptanceGrade(e.target.value)}
-                                    className="field-input"
-                                  >
-                                    <option value="Xuất sắc">Xuất sắc</option>
-                                    <option value="Khá">Khá</option>
-                                    <option value="Đạt">Đạt</option>
-                                  </select>
+                          {activeAccount.permissions.canApproveProjectStage &&
+                            nextStage === 'Nghiệm thu' && (
+                              <div className="callout-ledger space-y-3">
+                                <div className="text-[14px] font-medium text-[var(--ink)]">
+                                  Biên bản Hội đồng Nghiệm thu (tự động ghi nhận 240h QĐ 287 Sheet
+                                  NV)
                                 </div>
-                                <div>
-                                  <label className="field-label text-[13px]">
-                                    Số Quyết định Hội đồng
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={councilDecisionCode}
-                                    onChange={(e) => setCouncilDecisionCode(e.target.value)}
-                                    placeholder="QĐ-NT-2026/12"
-                                    className="field-input font-mono"
-                                  />
+                                {hasC1toC6Failed && (
+                                  <p className="text-[13px] text-[#9E2A2B]">
+                                    Đang có thành phần từ mục 1–6 ở trạng thái Chưa đạt. Cần hoàn
+                                    thiện trước khi phê duyệt sang Nghiệm thu.
+                                  </p>
+                                )}
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                  <div>
+                                    <label className="field-label text-[13px]">
+                                      Xếp loại nghiệm thu
+                                    </label>
+                                    <select
+                                      value={acceptanceGrade}
+                                      onChange={(e) => setAcceptanceGrade(e.target.value)}
+                                      className="field-input"
+                                    >
+                                      <option value="Xuất sắc">Xuất sắc</option>
+                                      <option value="Khá">Khá</option>
+                                      <option value="Đạt">Đạt</option>
+                                    </select>
+                                  </div>
+                                  <div>
+                                    <label className="field-label text-[13px]">
+                                      Số Quyết định Hội đồng
+                                    </label>
+                                    <input
+                                      type="text"
+                                      value={councilDecisionCode}
+                                      onChange={(e) => setCouncilDecisionCode(e.target.value)}
+                                      placeholder="QĐ-NT-2026/12"
+                                      className="field-input font-mono"
+                                    />
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          )}
+                            )}
 
-                          {nextStage === 'Lưu trữ' && notAllPassed && (
-                            <div className="callout-ledger callout-ledger--danger">
-                              Cần đủ 7/7 thành phần hồ sơ QĐ 402 đạt trạng thái Đạt trước khi chuyển
-                              sang giai đoạn Lưu trữ.
-                            </div>
-                          )}
+                          {activeAccount.permissions.canApproveProjectStage &&
+                            nextStage === 'Lưu trữ' &&
+                            notAllPassed && (
+                              <div className="callout-ledger callout-ledger--danger">
+                                Cần đủ 7/7 thành phần hồ sơ QĐ 402 đạt trạng thái Đạt trước khi
+                                chuyển sang giai đoạn Lưu trữ.
+                              </div>
+                            )}
 
                           <input
                             type="text"
                             value={officerNote}
                             onChange={(e) => setOfficerNote(e.target.value)}
-                            placeholder="Ghi chú thẩm định của cán bộ..."
+                            placeholder="Ghi chú thẩm định / yêu cầu bổ sung của cán bộ..."
                             className="field-input"
                           />
 
                           <div className="flex flex-wrap items-center justify-end gap-2">
-                            <button
-                              type="button"
-                              disabled={busyAction !== null}
-                              onClick={() =>
-                                void runBusy('tmp04', async () => {
-                                  const { exportTmp04Docx } = await import(
-                                    '../utils/exportTmp04Docx'
-                                  );
-                                  await exportTmp04Docx(selectedProject, officerNote);
-                                })
-                              }
-                              className="btn-secondary"
-                            >
-                              <FileDown className="w-4 h-4" />
-                              <span>
-                                {busyAction === 'tmp04' ? 'Đang xuất...' : 'Xuất TMP-04 (.docx)'}
-                              </span>
-                            </button>
+                            {activeAccount.permissions.canRequestRevisionTmp04 && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() =>
+                                    void runBusy('tmp04', async () => {
+                                      const { exportTmp04Docx } = await import(
+                                        '../utils/exportTmp04Docx'
+                                      );
+                                      await exportTmp04Docx(selectedProject, officerNote);
+                                    })
+                                  }
+                                  className="btn-secondary"
+                                >
+                                  <FileDown className="w-4 h-4" />
+                                  <span>
+                                    {busyAction === 'tmp04' ? 'Đang xuất...' : 'Xuất TMP-04 (.docx)'}
+                                  </span>
+                                </button>
 
-                            <button
-                              type="button"
-                              disabled={busyAction !== null}
-                              onClick={() =>
-                                void runBusy(
-                                  'revision',
-                                  () =>
-                                    onRequestRevision(
-                                      selectedProject.id,
-                                      officerNote.trim() ||
-                                        'Gửi thông báo yêu cầu bổ sung hồ sơ (Mẫu TMP-04).',
-                                    ),
-                                  () => setOfficerNote(''),
-                                )
-                              }
-                              className="btn-secondary"
-                            >
-                              {busyAction === 'revision'
-                                ? 'Đang gửi...'
-                                : 'Yêu cầu bổ sung (TMP-04)'}
-                            </button>
+                                <button
+                                  type="button"
+                                  disabled={busyAction !== null}
+                                  onClick={() =>
+                                    void runBusy(
+                                      'revision',
+                                      () =>
+                                        onRequestRevision(
+                                          selectedProject.id,
+                                          officerNote.trim() ||
+                                            'Gửi thông báo yêu cầu bổ sung hồ sơ (Mẫu TMP-04).',
+                                        ),
+                                      () => setOfficerNote(''),
+                                    )
+                                  }
+                                  className="btn-secondary"
+                                >
+                                  {busyAction === 'revision'
+                                    ? 'Đang gửi...'
+                                    : 'Yêu cầu bổ sung (TMP-04)'}
+                                </button>
+                              </>
+                            )}
 
-                            {nextStage && (
+                            {activeAccount.permissions.canApproveProjectStage && nextStage && (
                               <button
                                 type="button"
                                 disabled={
@@ -1266,7 +1277,8 @@ export function QD402ModuleView({
                         </div>
                       ) : (
                         <div className="callout-ledger">
-                          Thẩm quyền phê duyệt chuyển giai đoạn thuộc về Phòng KHCN-ĐMST.
+                          Thẩm quyền phê duyệt chuyển giai đoạn thuộc về Quản lý KH&amp;CN (Trưởng
+                          phòng KH,CN&amp;ĐMST).
                         </div>
                       )}
 
@@ -1498,16 +1510,18 @@ export function QD402ModuleView({
                           chờ cán bộ phê duyệt.
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleRunAIReview()}
-                        disabled={isAnalyzing || !dossierInput.trim()}
-                        className="btn-primary shrink-0"
-                      >
-                        <span>
-                          {isAnalyzing ? 'Đang phân tích...' : 'Chạy rà soát AI (Prompt 2.1)'}
-                        </span>
-                      </button>
+                      {canRunQd402AI && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRunAIReview()}
+                          disabled={isAnalyzing || !dossierInput.trim()}
+                          className="btn-primary shrink-0"
+                        >
+                          <span>
+                            {isAnalyzing ? 'Đang phân tích...' : 'Chạy rà soát AI (Prompt 2.1)'}
+                          </span>
+                        </button>
+                      )}
                     </div>
 
                     <AIReportPanel
@@ -1522,7 +1536,10 @@ export function QD402ModuleView({
                       promptInjectionDetected={aiResult?.promptInjectionDetected ?? false}
                       proposalId={aiResult?.proposalId ?? null}
                       proposalStatus={aiResult?.proposalStatus ?? null}
-                      canConfirmProposal={activeAccount.permissions.canApproveProjectStage}
+                      canConfirmProposal={Boolean(
+                        activeAccount.permissions.canConfirmProposalQD402 ??
+                          activeAccount.permissions.canApproveProjectStage,
+                      )}
                       onConfirmProposal={onConfirmProposal}
                       onRejectProposal={onRejectProposal}
                       onRetry={() => void handleRunAIReview()}
@@ -1677,7 +1694,7 @@ export function QD402ModuleView({
         open={extDrawerOpen && Boolean(selectedProject)}
         onClose={() => setExtDrawerOpen(false)}
         title={`Đề nghị gia hạn đề tài ${selectedProject?.code ?? ''}`}
-        subtitle="Yêu cầu gia hạn sẽ được chuyển đến Phòng KHCN-ĐMST xem xét và phê duyệt."
+        subtitle="Yêu cầu gia hạn sẽ được chuyển đến Phòng KH,CN&ĐMST xem xét và phê duyệt."
       >
         <form onSubmit={(e) => void handleExtensionSubmit(e)} className="space-y-4">
           <div className="callout-ledger">

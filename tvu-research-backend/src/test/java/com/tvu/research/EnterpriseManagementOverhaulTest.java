@@ -71,7 +71,9 @@ class EnterpriseManagementOverhaulTest {
     @DisplayName("QĐ 402: Extension request/decision, checklist gates on Nghiệm thu & Lưu trữ, and idempotent Sheet NV 240h sync")
     void qd402ExtensionChecklistGateAndSheetNvSync() throws Exception {
         String piToken = loginAs("nghi.nt");
+        String rsToken = loginAs("chuyenvien.khcn");
         String rmToken = loginAs("son.nq");
+        String execToken = loginAs("oanh.nh");
 
         ResearchProjectEntity prj = projectRepository.findByCodeIgnoreCaseAndDeletedFalse("TVU-2026-01").orElseThrow();
         LocalDate currentDeadline = prj.getDeadlineDate();
@@ -92,6 +94,13 @@ class EnterpriseManagementOverhaulTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.extensionStatus").value("PENDING"))
                 .andExpect(jsonPath("$.data.extensionRequestedDate").value(newDeadline.toString()));
+
+        // Executive Board forbidden from deciding extension
+        mockMvc.perform(post("/api/v1/research-projects/" + prj.getId() + "/decide-extension")
+                        .header("Authorization", "Bearer " + execToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"approve\":true,\"note\":\"BGH không có quyền duyệt gia hạn\"}"))
+                .andExpect(status().isForbidden());
 
         // RM approves extension -> deadlineDate updated, extensionCount=1
         mockMvc.perform(post("/api/v1/research-projects/" + prj.getId() + "/decide-extension")
@@ -143,9 +152,15 @@ class EnterpriseManagementOverhaulTest {
                         .header("Authorization", "Bearer " + rmToken))
                 .andExpect(status().isBadRequest());
 
-        // Mark c7 = DAT -> LUU_TRU succeeds without duplicating Sheet NV row
+        // Research Manager does not edit daily checklist items -> 403; Research Specialist marks c7 = DAT -> 200
         mockMvc.perform(patch("/api/v1/research-projects/" + prj.getId() + "/checklist/c7")
                         .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"DAT\",\"note\":\"Trưởng phòng không sửa trực tiếp checklist\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(patch("/api/v1/research-projects/" + prj.getId() + "/checklist/c7")
+                        .header("Authorization", "Bearer " + rsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"status\":\"DAT\",\"note\":\"Đã nộp đủ minh chứng bài báo\"}"))
                 .andExpect(status().isOk());
@@ -171,6 +186,7 @@ class EnterpriseManagementOverhaulTest {
     @DisplayName("Journal: similarityPercent, unassign/reject activeReviews decrement, blinded review synthesis scrubbing, PI Step-8 revision 8->9, and Chiều 2 c7")
     void journalReviewRoundsUnassignRedactionAndChieu2C7() throws Exception {
         String piToken = loginAs("nghi.nt");
+        String jsToken = loginAs("chuyenvien.tapchi");
         String jmToken = loginAs("mai.dtt");
 
         MvcResult created = mockMvc.perform(post("/api/v1/manuscripts")
@@ -189,9 +205,15 @@ class EnterpriseManagementOverhaulTest {
                 .andReturn();
         long msId = objectMapper.readTree(created.getResponse().getContentAsString()).path("data").path("id").asLong();
 
-        // Update similarityPercent by JM
+        // Update similarityPercent by Journal Specialist (Manager gets 403)
         mockMvc.perform(put("/api/v1/manuscripts/" + msId)
                         .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"similarityPercent\":14}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/v1/manuscripts/" + msId)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"similarityPercent\":14}"))
                 .andExpect(status().isOk())
@@ -202,9 +224,9 @@ class EnterpriseManagementOverhaulTest {
                 .findFirst().orElseThrow();
         int initialActive = externalRv.getActiveReviews();
 
-        // Assign reviewer -> activeReviews + 1
+        // Assign reviewer by Journal Specialist -> activeReviews + 1
         mockMvc.perform(post("/api/v1/manuscripts/" + msId + "/assign-reviewer")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reviewerId\":" + externalRv.getId() + ",\"acknowledgeCoiWarning\":false}"))
                 .andExpect(status().isOk());
@@ -212,7 +234,7 @@ class EnterpriseManagementOverhaulTest {
 
         // Save blinded synthesis mentioning reviewer name -> name MUST be scrubbed
         mockMvc.perform(post("/api/v1/manuscripts/" + msId + "/review-synthesis")
-                        .header("Authorization", "Bearer " + jmToken)
+                        .header("Authorization", "Bearer " + jsToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"recommendation\":\"MINOR_REVISION\",\"blindedSummary\":\"Chuyên gia " + externalRv.getName() + " đề nghị bổ sung bảng so sánh kết quả.\",\"startNextRound\":false}"))
                 .andExpect(status().isOk())
@@ -241,15 +263,33 @@ class EnterpriseManagementOverhaulTest {
                 .andExpect(jsonPath("$.data.step").value(9))
                 .andExpect(jsonPath("$.data.authorRevisionResponse").value(org.hamcrest.Matchers.containsString("Mục 4.2")));
 
-        // Unassign reviewer -> activeReviews decrements back to initialActive
+        // Unassign reviewer by Journal Specialist -> activeReviews decrements back to initialActive
         mockMvc.perform(delete("/api/v1/manuscripts/" + msId + "/reviewers/" + externalRv.getId())
-                        .header("Authorization", "Bearer " + jmToken))
+                        .header("Authorization", "Bearer " + jsToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.assignedReviewers.length()").value(0));
         assertEquals(initialActive, reviewerRepository.findById(externalRv.getId()).orElseThrow().getActiveReviews());
 
-        // Chiều 2 on MS-2026-014 (linked to TVU-2026-05) must mark c7 (not c6) with DOI note
+        // Step 9 -> 10 (Duyệt đăng số): Specialist gets 403, Editor-in-Chief (JM) succeeds
+        mockMvc.perform(patch("/api/v1/manuscripts/" + msId + "/step")
+                        .header("Authorization", "Bearer " + jsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":10}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/v1/manuscripts/" + msId + "/step")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.step").value(10));
+
+        // Chiều 2 on MS-2026-014 (linked to TVU-2026-05): Specialist gets 403, JM succeeds and marks c7
         JournalManuscriptEntity msLinked = manuscriptRepository.findByCodeIgnoreCaseAndDeletedFalse("MS-2026-014").orElseThrow();
+        mockMvc.perform(post("/api/v1/manuscripts/" + msLinked.getId() + "/publish-doi")
+                        .header("Authorization", "Bearer " + jsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"doi\":\"10.64223/tvu-j.2026.04.777\",\"volumeIssue\":\"Tập 12, Số 04\",\"publicationYear\":2026}"))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/v1/manuscripts/" + msLinked.getId() + "/publish-doi")
                         .header("Authorization", "Bearer " + jmToken)
                         .contentType(MediaType.APPLICATION_JSON)
@@ -267,7 +307,9 @@ class EnterpriseManagementOverhaulTest {
     @DisplayName("QĐ 287: Reject -> PI edit resubmits to CHO_THAM_DINH, CSV exports ONLY DA_THAM_DINH, PI cannot delete approved, and 100k char dossier saves")
     void qd287LifecycleApprovedOnlyCsvAndLargeDossierSave() throws Exception {
         String piToken = loginAs("nghi.nt");
+        String rsToken = loginAs("chuyenvien.khcn");
         String rmToken = loginAs("son.nq");
+        String execToken = loginAs("oanh.nh");
 
         MvcResult created = mockMvc.perform(post("/api/v1/research-outputs")
                         .header("Authorization", "Bearer " + piToken)

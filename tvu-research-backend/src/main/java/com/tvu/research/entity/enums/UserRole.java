@@ -12,28 +12,49 @@ public enum UserRole {
             "Chủ nhiệm đề tài",
             "qd402",
             List.of("qd402", "journal", "qd287_hemis", "user_guide"),
-            "Chế độ Chủ nhiệm đề tài: Chỉ thao tác nộp hồ sơ/bản thảo, tự rà soát AI trên hồ sơ của mình và theo dõi giờ NCKH cá nhân. Không có quyền phê duyệt giai đoạn hay thẩm định."
+            "Chế độ Chủ nhiệm đề tài: Chỉ xem và thao tác trên hồ sơ đề tài, bản thảo, sản phẩm NCKH của cá nhân và theo dõi trạng thái tiến độ liên quan."
+    ),
+    RESEARCH_SPECIALIST(
+            "research_specialist",
+            "Chuyên viên Phòng KH,CN&ĐMST",
+            "qd402",
+            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "user_guide"),
+            "Chế độ Chuyên viên Phòng KH,CN&ĐMST: Tiếp nhận, cập nhật hồ sơ đề tài, kiểm tra 7 thành phần QĐ 402, dự thảo TMP-04, liên thông Chiều 1, kê khai/chỉnh sửa QĐ 287 chưa duyệt và xuất CSV HEMIS."
     ),
     RESEARCH_MANAGER(
             "research_manager",
-            "Quản lý NCKH",
+            "Quản lý KH&CN (Trưởng phòng)",
             "qd402",
             List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "user_guide"),
-            "Chế độ Quản lý NCKH: Toàn quyền phê duyệt 07 giai đoạn QĐ 402, gửi thông báo Mẫu TMP-04, liên thông Chiều 1 sau Nghiệm thu, thẩm định QĐ 287 và xuất dữ liệu HEMIS."
+            "Chế độ Quản lý KH&CN (Trưởng phòng): Phê duyệt chuyển 7 giai đoạn QĐ 402, duyệt gia hạn, chốt nghiệm thu & liên thông Chiều 1, duyệt đề xuất AI QĐ 402, thẩm định QĐ 287 và chạy Báo cáo Điều hành AI (không sửa thao tác chi tiết hằng ngày)."
+    ),
+    JOURNAL_SPECIALIST(
+            "journal_specialist",
+            "Chuyên viên Tạp chí Khoa học",
+            "journal",
+            List.of("dashboard", "journal", "qd402", "qd287_hemis", "ai_governance", "user_guide"),
+            "Chế độ Chuyên viên Tạp chí Khoa học: Tiếp nhận và chỉnh sửa bản thảo, ghi nhận tỷ lệ trùng lặp Bước 3, quản lý Danh mục chuyên gia, mời/gỡ phản biện (COI), tổng hợp phiếu phản biện ẩn danh và điều phối các bước tác nghiệp biên tập."
     ),
     JOURNAL_MANAGER(
             "journal_manager",
-            "Quản lý Tạp chí",
+            "Quản lý Tạp chí (Tổng Biên tập)",
             "journal",
             List.of("dashboard", "journal", "qd402", "qd287_hemis", "ai_governance", "user_guide"),
-            "Chế độ Quản lý Tạp chí: Toàn quyền điều phối 12 bước tòa soạn, sơ loại AI, mời chuyên gia phản biện (COI) và cấp DOI đồng bộ Chiều 2 về Đề tài/HEMIS."
+            "Chế độ Quản lý Tạp chí (Tổng Biên tập): Xem tổng thể quy trình 12 bước, phê duyệt Duyệt đăng số (Bước 10), từ chối/rút bài, duyệt đề xuất AI Tạp chí và chốt Xuất bản & Cấp DOI đồng bộ Chiều 2 (không sửa thao tác chi tiết hằng ngày)."
     ),
     EXECUTIVE_BOARD(
             "executive_board",
             "Ban Giám hiệu",
             "dashboard",
-            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "admin_console", "user_guide"),
-            "Chế độ Báo cáo Ban Giám hiệu: Toàn quyền tổng hợp điều hành AI (Prompt 2.4), giám sát cảnh báo rủi ro tiến độ, kiểm tra nhật ký phê duyệt và xuất báo cáo HEMIS."
+            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "user_guide"),
+            "Chế độ Ban Giám hiệu: Xem tổng quan điều hành, cảnh báo tiến độ, chạy Báo cáo Điều hành AI, xem giám sát toàn hệ thống và xuất báo cáo HEMIS (không can thiệp chỉnh sửa dữ liệu nghiệp vụ hay quản trị tài khoản)."
+    ),
+    SYSTEM_ADMIN(
+            "system_admin",
+            "Quản trị hệ thống",
+            "admin_console",
+            List.of("admin_console", "dashboard", "ai_governance", "user_guide"),
+            "Chế độ Quản trị hệ thống: Cấp phát tài khoản, phân quyền vai trò, khóa/mở khóa tài khoản và đặt lại mật khẩu kèm thu hồi phiên JWT ngay lập tức."
     );
 
     private final String frontendKey;
@@ -54,21 +75,30 @@ public enum UserRole {
         return Map.ofEntries(
                 Map.entry("canViewDashboard", this != PI),
                 Map.entry("canRunExecutiveAI", this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
-                Map.entry("canCreateProject", this == PI || this == RESEARCH_MANAGER),
+                Map.entry("canCreateProject", this == PI || this == RESEARCH_SPECIALIST),
+                Map.entry("canEditProjectDossier", this == RESEARCH_SPECIALIST),
+                Map.entry("canEditChecklist", this == RESEARCH_SPECIALIST),
+                Map.entry("canRequestRevisionTmp04", this == RESEARCH_SPECIALIST || this == RESEARCH_MANAGER),
                 Map.entry("canApproveProjectStage", this == RESEARCH_MANAGER),
-                Map.entry("canSyncProjectToJournal", this == RESEARCH_MANAGER),
-                Map.entry("canSubmitManuscript", this == PI || this == JOURNAL_MANAGER),
-                Map.entry("canManageJournalSteps", this == JOURNAL_MANAGER),
-                Map.entry("canAssignReviewers", this == JOURNAL_MANAGER),
+                Map.entry("canSyncProjectToJournal", this == RESEARCH_SPECIALIST || this == RESEARCH_MANAGER),
+                Map.entry("canSubmitManuscript", this == PI || this == JOURNAL_SPECIALIST),
+                Map.entry("canEditManuscript", this == JOURNAL_SPECIALIST),
+                Map.entry("canManageJournalSteps", this == JOURNAL_SPECIALIST),
+                Map.entry("canApproveJournalPublication", this == JOURNAL_MANAGER),
+                Map.entry("canViewReviewers", this == JOURNAL_SPECIALIST || this == JOURNAL_MANAGER),
+                Map.entry("canManageReviewers", this == JOURNAL_SPECIALIST),
+                Map.entry("canAssignReviewers", this == JOURNAL_SPECIALIST),
                 Map.entry("canPublishAndSyncDoi", this == JOURNAL_MANAGER),
-                Map.entry("canAddOutputQD287", this == PI || this == RESEARCH_MANAGER),
+                Map.entry("canAddOutputQD287", this == PI || this == RESEARCH_SPECIALIST),
+                Map.entry("canEditOutputQD287", this == RESEARCH_SPECIALIST),
                 Map.entry("canApproveOutputQD287", this == RESEARCH_MANAGER),
-                Map.entry("canExportHemis", this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
+                Map.entry("canExportHemis", this == RESEARCH_SPECIALIST || this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
                 Map.entry("canViewGovernance", this != PI),
-                Map.entry("canManageUsers", this == EXECUTIVE_BOARD),
-                Map.entry("canManageReviewers", this == JOURNAL_MANAGER || this == EXECUTIVE_BOARD),
-                Map.entry("canRejectProject", this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
-                Map.entry("canRejectManuscript", this == JOURNAL_MANAGER || this == EXECUTIVE_BOARD),
+                Map.entry("canManageUsers", this == SYSTEM_ADMIN),
+                Map.entry("canRejectProject", this == RESEARCH_MANAGER),
+                Map.entry("canRejectManuscript", this == JOURNAL_MANAGER),
+                Map.entry("canConfirmProposalQD402", this == RESEARCH_MANAGER),
+                Map.entry("canConfirmProposalJournal", this == JOURNAL_MANAGER),
                 Map.entry("scopeNote", scopeNote)
         );
     }

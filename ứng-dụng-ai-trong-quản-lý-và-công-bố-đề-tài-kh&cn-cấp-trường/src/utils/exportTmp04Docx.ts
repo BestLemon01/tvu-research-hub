@@ -19,7 +19,7 @@ export async function exportTmp04Docx(project: ResearchProject, officerNote?: st
             alignment: AlignmentType.CENTER,
             spacing: { after: 200 },
             children: [
-              new TextRun({ text: 'PHÒNG KHOA HỌC CÔNG NGHỆ & ĐỔI MỚI SÁNG TẠO', bold: true, size: 22 }),
+              new TextRun({ text: 'PHÒNG KHOA HỌC, CÔNG NGHỆ VÀ ĐỔI MỚI SÁNG TẠO', bold: true, size: 22 }),
             ],
           }),
           new Paragraph({
@@ -108,7 +108,7 @@ export async function exportTmp04Docx(project: ResearchProject, officerNote?: st
           }),
           new Paragraph({
             alignment: AlignmentType.RIGHT,
-            children: [new TextRun({ text: 'ĐẠI DIỆN PHÒNG KHCN-ĐMST', bold: true, size: 22 })],
+            children: [new TextRun({ text: 'ĐẠI DIỆN PHÒNG KH,CN&ĐMST', bold: true, size: 22 })],
           }),
         ],
       },
