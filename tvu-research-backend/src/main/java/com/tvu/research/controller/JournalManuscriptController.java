@@ -1,0 +1,104 @@
+package com.tvu.research.controller;
+
+import com.tvu.research.dto.ApiResponse;
+import com.tvu.research.dto.request.AssignReviewerRequest;
+import com.tvu.research.dto.request.CreateManuscriptRequest;
+import com.tvu.research.dto.request.PublishDoiRequest;
+import com.tvu.research.dto.request.UpdateManuscriptRequest;
+import com.tvu.research.dto.request.UpdateManuscriptStepRequest;
+import com.tvu.research.dto.response.JournalManuscriptResponse;
+import com.tvu.research.dto.response.ReviewerResponse;
+import com.tvu.research.security.RoleConstants;
+import com.tvu.research.service.ICrossrefService;
+import com.tvu.research.service.IJournalService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/v1")
+@RequiredArgsConstructor
+@Tag(name = "12-Step Journal & Reviewers", description = "Editorial workflow, COI-checked reviewer assignment, Crossref DOI check, and Chiều 2 sync")
+public class JournalManuscriptController {
+
+    private final IJournalService journalService;
+    private final ICrossrefService crossrefService;
+
+    @Operation(summary = "List journal manuscripts")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @GetMapping("/manuscripts")
+    public ResponseEntity<ApiResponse<List<JournalManuscriptResponse>>> listManuscripts() {
+        return ResponseEntity.ok(ApiResponse.ok(journalService.listManuscripts()));
+    }
+
+    @Operation(summary = "List reviewer database")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @GetMapping("/reviewers")
+    public ResponseEntity<ApiResponse<List<ReviewerResponse>>> listReviewers() {
+        return ResponseEntity.ok(ApiResponse.ok(journalService.listReviewers()));
+    }
+
+    @Operation(summary = "Submit a new journal manuscript")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL)
+    @PostMapping("/manuscripts")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> createManuscript(
+            @Valid @RequestBody CreateManuscriptRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.created("Đã tiếp nhận bản thảo mới", journalService.createManuscript(request)));
+    }
+
+    @Operation(summary = "Update manuscript title/content (owning PI or Journal Manager)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_JOURNAL)
+    @PutMapping("/manuscripts/{id}")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> updateManuscript(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateManuscriptRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật nội dung bản thảo", journalService.updateManuscript(id, request)));
+    }
+
+    @Operation(summary = "Update editorial step with state-machine guard (Journal Manager only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @PatchMapping("/manuscripts/{id}/step")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> updateStep(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateManuscriptStepRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật tiến độ bản thảo", journalService.updateStep(id, request)));
+    }
+
+    @Operation(summary = "Assign peer reviewer with deterministic COI check (Journal Manager only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @PostMapping("/manuscripts/{id}/assign-reviewer")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> assignReviewer(
+            @PathVariable Long id,
+            @Valid @RequestBody AssignReviewerRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã phân công chuyên gia phản biện", journalService.assignReviewer(id, request)));
+    }
+
+    @Operation(summary = "Two-way sync Chiều 2: publish DOI at step 12, update linked project, and stage QĐ 287/HEMIS output")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @PostMapping("/manuscripts/{id}/publish-doi")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> publishDoi(
+            @PathVariable Long id,
+            @Valid @RequestBody PublishDoiRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Liên thông Chiều 2 hoàn tất", journalService.publishAndSyncDoi(id, request)));
+    }
+
+    @Operation(summary = "Verify DOI syntax and existence via Crossref REST API")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @GetMapping("/manuscripts/verify-doi")
+    public ResponseEntity<ApiResponse<ICrossrefService.CrossrefVerificationResult>> verifyDoi(@RequestParam String doi) {
+        return ResponseEntity.ok(ApiResponse.ok(crossrefService.verifyDoi(doi)));
+    }
+}

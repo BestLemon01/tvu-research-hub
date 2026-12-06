@@ -1,0 +1,11 @@
+.git
+.gradle
+.idea
+build
+data
+.env
+.env.*
+*.log
+*.h2.db
+*.mv.db
+*.trace.db

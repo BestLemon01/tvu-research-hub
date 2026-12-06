@@ -1,0 +1,49 @@
+# Unrelated workspace directories & large binary presentation files
+cbrn-system-backend/
+*.docx
+*.pptx
+*.pdf
+*.mp4
+*.zip
+*.tar
+*.gz
+
+# Secrets & environment files (never commit real credentials)
+.env
+.env.*
+*.env
+!.env.example
+!.env.*.example
+!**/.env.example
+!**/.env.*.example
+*.pem
+*.key
+*.p12
+*.jks
+id_rsa*
+id_ed25519*
+
+# Java / Gradle
+tvu-research-backend/.gradle/
+tvu-research-backend/build/
+tvu-research-backend/out/
+tvu-research-backend/data/
+*.h2.db
+*.mv.db
+*.trace.db
+*.log
+
+# Node / Frontend
+node_modules/
+**/node_modules/
+dist/
+**/dist/
+.vite/
+**/.vite/
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

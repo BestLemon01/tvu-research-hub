@@ -1,0 +1,56 @@
+server:
+  port: ${SERVER_PORT:8081}
+  forward-headers-strategy: framework
+  shutdown: graceful
+  error:
+    include-stacktrace: never
+    include-message: never
+    whitelabel:
+      enabled: false
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: ${TVU_DB_URL:jdbc:postgresql://postgres:5432/tvu_research}
+    driver-class-name: org.postgresql.Driver
+    username: ${TVU_DB_USER:tvu_app}
+    password: ${TVU_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 15
+      minimum-idle: 3
+      connection-timeout: 10000
+  h2:
+    console:
+      enabled: false
+  jpa:
+    hibernate:
+      ddl-auto: ${TVU_JPA_DDL_AUTO:update}
+    open-in-view: false
+
+tvu:
+  seed:
+    enabled: ${TVU_SEED_ENABLED:false}
+  bootstrap:
+    admin-username: ${TVU_BOOTSTRAP_ADMIN_USER:}
+    admin-password: ${TVU_BOOTSTRAP_ADMIN_PASS:}
+    admin-fullname: ${TVU_BOOTSTRAP_ADMIN_NAME:Quản trị Hệ thống TVU}
+  jwt:
+    secret: ${TVU_JWT_SECRET}
+    expiration-ms: ${TVU_JWT_EXPIRATION_MS:28800000}
+  cors:
+    allowed-origins: ${TVU_CORS_ALLOWED_ORIGINS}
+  ai:
+    rate-limit-per-minute: ${TVU_AI_RATE_LIMIT_PER_MIN:15}
+    auth-rate-limit-per-minute: ${TVU_AUTH_RATE_LIMIT_PER_MIN:20}
+
+springdoc:
+  api-docs:
+    enabled: ${TVU_SWAGGER_ENABLED:false}
+  swagger-ui:
+    enabled: ${TVU_SWAGGER_ENABLED:false}
+
+logging:
+  level:
+    root: WARN
+    com.tvu.research: INFO

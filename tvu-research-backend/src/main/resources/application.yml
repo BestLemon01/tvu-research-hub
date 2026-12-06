@@ -1,0 +1,62 @@
+server:
+  port: ${SERVER_PORT:8081}
+
+spring:
+  application:
+    name: tvu-research-backend
+  config:
+    import: optional:file:.env[.properties]
+  datasource:
+    url: ${TVU_DB_URL:jdbc:h2:file:./data/tvu_research;MODE=PostgreSQL;AUTO_SERVER=TRUE;DATABASE_TO_LOWER=TRUE}
+    driver-class-name: ${TVU_DB_DRIVER:org.h2.Driver}
+    username: ${TVU_DB_USER:sa}
+    password: ${TVU_DB_PASSWORD:}
+  h2:
+    console:
+      enabled: ${TVU_H2_CONSOLE_ENABLED:true}
+      path: /h2-console
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+        jdbc:
+          time_zone: Asia/Ho_Chi_Minh
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+
+tvu:
+  jwt:
+    secret: ${TVU_JWT_SECRET:TvuResearchHub2026EnterpriseJwtSecretKeyMinimum256BitsSafe!}
+    expiration-ms: ${TVU_JWT_EXPIRATION_MS:86400000}
+  cors:
+    allowed-origins: ${TVU_CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:5173,http://127.0.0.1:3000,http://127.0.0.1:5173}
+  ai:
+    mode: ${TVU_AI_MODE:auto}
+    openai-base-url: ${OPENAI_BASE_URL:}
+    openai-api-key: ${OPENAI_API_KEY:}
+    openai-model: ${OPENAI_MODEL:}
+    gemini-api-key: ${GEMINI_API_KEY:}
+    gemini-model: ${GEMINI_MODEL:gemini-2.5-flash}
+    gemini-base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
+    timeout-seconds: ${TVU_AI_TIMEOUT_SECONDS:90}
+    max-retries: ${TVU_AI_MAX_RETRIES:2}
+    rate-limit-per-minute: ${TVU_AI_RATE_LIMIT_PER_MIN:20}
+    crossref-enabled: ${TVU_CROSSREF_ENABLED:true}
+    crossref-mailto: ${TVU_CROSSREF_MAILTO:toasoantckh@tv-usj.edu.vn}
+    crossref-timeout-seconds: ${TVU_CROSSREF_TIMEOUT_SECONDS:5}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    root: INFO
+    com.tvu.research: INFO

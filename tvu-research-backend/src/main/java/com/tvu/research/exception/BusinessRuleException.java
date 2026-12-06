@@ -1,0 +1,14 @@
+package com.tvu.research.exception;
+
+import org.springframework.http.HttpStatus;
+
+public class BusinessRuleException extends ApiException {
+
+    public BusinessRuleException(String message) {
+        super(HttpStatus.BAD_REQUEST, message);
+    }
+
+    public BusinessRuleException(HttpStatus status, String message) {
+        super(status, message);
+    }
+}
