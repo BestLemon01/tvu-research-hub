@@ -425,7 +425,9 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
                 }`}
               >
                 <div>
-                  <div className="font-editorial text-[20px] text-[var(--ink)]">{card.title}</div>
+                  <div className="font-editorial font-bold uppercase text-[20px] text-[var(--ink)]">
+                    {card.title}
+                  </div>
                   <p className="text-[15px] text-[var(--ink)] mt-2 leading-relaxed">{card.desc}</p>
                 </div>
                 <div className="text-[13px] font-medium text-[var(--action)]">

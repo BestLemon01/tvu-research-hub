@@ -221,7 +221,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       className="field-input field-input-lg"
-                      placeholder="oanh.nh"
+                      placeholder="bgh"
                     />
                   </div>
 
@@ -372,7 +372,7 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
                     Ứng dụng học máy dự báo nguy cơ bỏ học sớm của sinh viên năm nhất
                   </div>
                   <div className="text-[13px] text-[var(--muted)] mt-1.5">
-                    Chủ nhiệm: TS. Nguyễn Hoàng Oanh · Khoa Công nghệ Thông tin
+                    Chủ nhiệm: Nguyễn Văn A · Khoa Công nghệ Thông tin
                   </div>
 
                   <div className="mt-5 border-t border-[var(--line)] divide-y divide-[var(--line)] text-[14px]">

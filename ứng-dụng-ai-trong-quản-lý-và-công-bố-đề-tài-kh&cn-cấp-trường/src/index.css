@@ -58,6 +58,11 @@
     color: var(--ink);
   }
 
+  #workspace-main :is(h1, h2, h3, h4) {
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
   button, a, select, input, textarea {
     transition-property: color, background-color, border-color, transform, opacity;
     transition-duration: 160ms;
@@ -71,17 +76,18 @@
   }
 }
 
-.font-editorial {
-  font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.022em;
-  line-height: 1.14;
-  font-optical-sizing: auto;
-}
+@layer components {
+  .font-editorial {
+    font-family: var(--font-display);
+    font-weight: 400;
+    letter-spacing: -0.022em;
+    line-height: 1.14;
+    font-optical-sizing: auto;
+  }
 
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
 
 .skip-link {
   position: fixed;
@@ -99,12 +105,11 @@
   opacity: 0;
 }
 
-.skip-link:focus {
-  transform: translateY(0);
-  opacity: 1;
-}
+  .skip-link:focus {
+    transform: translateY(0);
+    opacity: 1;
+  }
 
-@layer components {
   .wrap-page {
     max-width: 1320px;
     width: 100%;
