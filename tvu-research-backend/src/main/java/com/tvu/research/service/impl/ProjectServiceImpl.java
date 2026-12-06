@@ -1,5 +1,6 @@
 package com.tvu.research.service.impl;
 
+import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateProjectRequest;
 import com.tvu.research.dto.request.UpdateChecklistItemRequest;
 import com.tvu.research.dto.request.UpdateProjectRequest;
@@ -10,6 +11,7 @@ import com.tvu.research.entity.ProjectChecklistItemEntity;
 import com.tvu.research.entity.ResearchProjectEntity;
 import com.tvu.research.entity.enums.ChecklistStatus;
 import com.tvu.research.entity.enums.Qd402Stage;
+import com.tvu.research.entity.enums.RecordLifecycleStatus;
 import com.tvu.research.entity.enums.UserRole;
 import com.tvu.research.exception.BusinessRuleException;
 import com.tvu.research.exception.ResourceNotFoundException;
@@ -74,6 +76,7 @@ public class ProjectServiceImpl implements IProjectService {
         UserPrincipal current = SecurityUtils.currentUser();
         ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
         if (current.getRole() == UserRole.PI) {
             if (!isOwnedBy(project, current)) {
                 throw new AccessDeniedException("Bạn chỉ được chỉnh sửa đề tài do chính mình làm chủ nhiệm.");
@@ -114,6 +117,7 @@ public class ProjectServiceImpl implements IProjectService {
     public ResearchProjectResponse updateChecklistItem(Long projectId, String itemCode, UpdateChecklistItemRequest request) {
         ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
         ProjectChecklistItemEntity target = project.getChecklistItems().stream()
                 .filter(i -> i.getItemCode().equalsIgnoreCase(itemCode))
                 .findFirst()
@@ -208,6 +212,7 @@ public class ProjectServiceImpl implements IProjectService {
     public ResearchProjectResponse advanceStage(Long projectId, String note) {
         ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
 
         Qd402Stage currentStage = project.getStage();
         Qd402Stage nextStage = currentStage.nextStage()
@@ -233,8 +238,9 @@ public class ProjectServiceImpl implements IProjectService {
     @Override
     @Transactional
     public ResearchProjectResponse requestRevision(Long projectId, String note) {
-        ResearchProjectEntity project = projectRepository.findByIdAndDeletedFalse(projectId)
+        ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
 
         String effectiveNote = StringUtils.hasText(note)
                 ? note.trim()
@@ -257,6 +263,7 @@ public class ProjectServiceImpl implements IProjectService {
     public JournalManuscriptResponse syncProjectToJournal(Long projectId) {
         ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
 
         if (!project.getStage().isEligibleForJournalSync()) {
             throw new BusinessRuleException(
@@ -309,6 +316,73 @@ public class ProjectServiceImpl implements IProjectService {
                 "Đã tạo bản thảo " + savedMs.getCode() + " ở Bước 1"
         );
         return JournalManuscriptResponse.from(savedMs);
+    }
+
+    @Override
+    @Transactional
+    public ResearchProjectResponse rejectProject(Long projectId, CloseRecordRequest request) {
+        ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
+        if (project.getStage() == Qd402Stage.LUU_TRU) {
+            throw new BusinessRuleException("Đề tài " + project.getCode() + " đã hoàn tất Lưu trữ, không thể từ chối.");
+        }
+        String reason = request.getReason().trim();
+        project.setLifecycleStatus(RecordLifecycleStatus.REJECTED);
+        project.setClosureReason(reason);
+        project.setHumanApprovalNote("Từ chối / Không đạt: " + reason);
+        ResearchProjectEntity saved = projectRepository.save(project);
+        auditService.record(
+                "Đề tài QĐ 402",
+                saved.getCode(),
+                "Từ chối / Không đạt hồ sơ đề tài tại giai đoạn " + saved.getStage().getLabel(),
+                reason
+        );
+        return ResearchProjectResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public ResearchProjectResponse withdrawProject(Long projectId, CloseRecordRequest request) {
+        UserPrincipal current = SecurityUtils.currentUser();
+        if (current.getRole() == UserRole.JOURNAL_MANAGER) {
+            throw new AccessDeniedException("Quản lý Tạp chí không có quyền rút hồ sơ đề tài QĐ 402.");
+        }
+        ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
+        if (project.getStage() == Qd402Stage.LUU_TRU) {
+            throw new BusinessRuleException("Đề tài " + project.getCode() + " đã Lưu trữ, không thể rút hồ sơ.");
+        }
+        if (current.getRole() == UserRole.PI) {
+            if (!isOwnedBy(project, current)) {
+                throw new AccessDeniedException("Chủ nhiệm đề tài chỉ được rút hồ sơ của chính mình.");
+            }
+            if (project.getStage().getOrder() >= Qd402Stage.NGHIEM_THU.getOrder()) {
+                throw new BusinessRuleException("Đề tài đã bước vào giai đoạn Nghiệm thu trở lên, chủ nhiệm không thể tự rút hồ sơ.");
+            }
+        }
+        String reason = request.getReason().trim();
+        project.setLifecycleStatus(RecordLifecycleStatus.WITHDRAWN);
+        project.setClosureReason(reason);
+        project.setHumanApprovalNote("Đã rút hồ sơ: " + reason);
+        ResearchProjectEntity saved = projectRepository.save(project);
+        auditService.record(
+                "Đề tài QĐ 402",
+                saved.getCode(),
+                "Rút hồ sơ đề tài tại giai đoạn " + saved.getStage().getLabel(),
+                reason
+        );
+        return ResearchProjectResponse.from(saved);
+    }
+
+    private void ensureProjectActive(ResearchProjectEntity project) {
+        RecordLifecycleStatus status = project.effectiveLifecycleStatus();
+        if (status != RecordLifecycleStatus.ACTIVE) {
+            throw new BusinessRuleException(
+                    "Đề tài " + project.getCode() + " đã kết thúc với trạng thái \"" + status.getLabel() + "\", không thể chỉnh sửa hay xử lý tiếp."
+            );
+        }
     }
 
     private void addDefaultChecklist(ResearchProjectEntity project) {

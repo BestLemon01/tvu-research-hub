@@ -1,10 +1,12 @@
 package com.tvu.research.service.impl;
 
 import com.tvu.research.dto.request.AssignReviewerRequest;
+import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateManuscriptRequest;
 import com.tvu.research.dto.request.PublishDoiRequest;
 import com.tvu.research.dto.request.UpdateManuscriptRequest;
 import com.tvu.research.dto.request.UpdateManuscriptStepRequest;
+import com.tvu.research.dto.request.UpsertReviewerRequest;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ReviewerResponse;
 import com.tvu.research.entity.*;
@@ -69,6 +71,7 @@ public class JournalServiceImpl implements IJournalService {
         boolean isPi = current.getRole() == UserRole.PI;
         JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
         if (isPi) {
             if (!isManuscriptOwnedBy(ms, current)) {
                 throw new AccessDeniedException("Bạn chỉ được chỉnh sửa bản thảo do chính mình nộp.");
@@ -164,6 +167,7 @@ public class JournalServiceImpl implements IJournalService {
     public JournalManuscriptResponse updateStep(Long manuscriptId, UpdateManuscriptStepRequest request) {
         JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
 
         int currentStep = ms.getStep();
         int targetStep = request.getNextStep();
@@ -195,6 +199,7 @@ public class JournalServiceImpl implements IJournalService {
     public JournalManuscriptResponse assignReviewer(Long manuscriptId, AssignReviewerRequest request) {
         JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
         if (ms.getStep() >= 10) {
             throw new BusinessRuleException("Không thể phân công thêm phản biện cho bản thảo đã từ Bước 10 trở lên.");
         }
@@ -246,6 +251,7 @@ public class JournalServiceImpl implements IJournalService {
     public JournalManuscriptResponse publishAndSyncDoi(Long manuscriptId, PublishDoiRequest request) {
         JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
 
         if (ms.getStep() < 10) {
             throw new BusinessRuleException(
@@ -343,6 +349,156 @@ public class JournalServiceImpl implements IJournalService {
                 "Xác nhận xuất bản Bước 12 & Đồng bộ dữ liệu 2 chiều"
         );
         return JournalManuscriptResponse.from(savedMs);
+    }
+
+    @Override
+    @Transactional
+    public JournalManuscriptResponse rejectManuscript(Long manuscriptId, CloseRecordRequest request) {
+        JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
+        if (ms.getStep() >= 12) {
+            throw new BusinessRuleException("Bản thảo " + ms.getCode() + " đã xuất bản ở Bước 12, không thể từ chối đăng.");
+        }
+        String reason = request.getReason().trim();
+        ms.setLifecycleStatus(RecordLifecycleStatus.REJECTED);
+        ms.setClosureReason(reason);
+        ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
+        JournalManuscriptEntity saved = manuscriptRepository.save(ms);
+        auditService.record(
+                "Tạp chí 12 bước",
+                saved.getCode(),
+                "Từ chối đăng bản thảo tại Bước " + saved.getStep(),
+                reason
+        );
+        return JournalManuscriptResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public JournalManuscriptResponse withdrawManuscript(Long manuscriptId, CloseRecordRequest request) {
+        UserPrincipal current = SecurityUtils.currentUser();
+        boolean isPi = current.getRole() == UserRole.PI;
+        if (current.getRole() == UserRole.RESEARCH_MANAGER) {
+            throw new AccessDeniedException("Quản lý NCKH không có quyền rút bản thảo Tạp chí.");
+        }
+        JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
+        if (ms.getStep() >= 12) {
+            throw new BusinessRuleException("Bản thảo " + ms.getCode() + " đã xuất bản ở Bước 12, không thể rút bài.");
+        }
+        if (isPi) {
+            if (!isManuscriptOwnedBy(ms, current)) {
+                throw new AccessDeniedException("Tác giả chỉ được rút bản thảo do chính mình nộp.");
+            }
+            if (ms.getStep() >= 10) {
+                throw new BusinessRuleException("Bản thảo đã từ Bước 10 (Duyệt đăng số) trở lên, tác giả không thể tự rút bài.");
+            }
+        }
+        String reason = request.getReason().trim();
+        ms.setLifecycleStatus(RecordLifecycleStatus.WITHDRAWN);
+        ms.setClosureReason(reason);
+        ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
+        JournalManuscriptEntity saved = manuscriptRepository.save(ms);
+        auditService.record(
+                "Tạp chí 12 bước",
+                saved.getCode(),
+                "Rút bản thảo bài báo tại Bước " + saved.getStep(),
+                reason
+        );
+        return JournalManuscriptResponse.from(saved, !isPi);
+    }
+
+    @Override
+    @Transactional
+    public ReviewerResponse createReviewer(UpsertReviewerRequest request) {
+        ReviewerEntity entity = ReviewerEntity.builder()
+                .name(request.getName().trim())
+                .academicTitle(request.getAcademicTitle().trim())
+                .affiliation(request.getAffiliation().trim())
+                .internalTvu(request.isInternalTvu())
+                .unit(request.getUnit().trim())
+                .narrowSpecialtiesJson(JsonListUtil.toJson(sanitizeList(request.getNarrowSpecialties())))
+                .keywordsJson(JsonListUtil.toJson(sanitizeList(request.getKeywords())))
+                .activeReviews(0)
+                .build();
+        ReviewerEntity saved = reviewerRepository.save(entity);
+        auditService.record(
+                "Tạp chí 12 bước",
+                "RV-" + saved.getId(),
+                "Thêm chuyên gia phản biện vào danh mục Tòa soạn",
+                saved.getName() + " (" + saved.getAffiliation() + ")"
+        );
+        return ReviewerResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public ReviewerResponse updateReviewer(Long reviewerId, UpsertReviewerRequest request) {
+        ReviewerEntity entity = reviewerRepository.findByIdForUpdate(reviewerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên gia phản biện ID=" + reviewerId));
+        entity.setName(request.getName().trim());
+        entity.setAcademicTitle(request.getAcademicTitle().trim());
+        entity.setAffiliation(request.getAffiliation().trim());
+        entity.setInternalTvu(request.isInternalTvu());
+        entity.setUnit(request.getUnit().trim());
+        entity.setNarrowSpecialtiesJson(JsonListUtil.toJson(sanitizeList(request.getNarrowSpecialties())));
+        entity.setKeywordsJson(JsonListUtil.toJson(sanitizeList(request.getKeywords())));
+        ReviewerEntity saved = reviewerRepository.save(entity);
+        auditService.record(
+                "Tạp chí 12 bước",
+                "RV-" + saved.getId(),
+                "Cập nhật thông tin chuyên gia phản biện",
+                saved.getName() + " (" + saved.getAffiliation() + ")"
+        );
+        return ReviewerResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public void deleteReviewer(Long reviewerId) {
+        ReviewerEntity reviewer = reviewerRepository.findByIdForUpdate(reviewerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên gia phản biện ID=" + reviewerId));
+        String exactPrefix = reviewer.getName().toLowerCase() + " (";
+        boolean inUse = manuscriptRepository.findAllByDeletedFalseOrderByIdDesc().stream()
+                .flatMap(ms -> JsonListUtil.fromJson(ms.getAssignedReviewersJson()).stream())
+                .anyMatch(entry -> entry.equalsIgnoreCase(reviewer.getName())
+                        || entry.toLowerCase().startsWith(exactPrefix));
+        if (inUse) {
+            throw new BusinessRuleException(
+                    "Không thể xóa chuyên gia \"" + reviewer.getName() + "\" vì đang có lịch sử phân công phản biện trên bản thảo."
+            );
+        }
+        reviewer.setDeleted(true);
+        reviewer.setActive(false);
+        reviewerRepository.save(reviewer);
+        auditService.record(
+                "Tạp chí 12 bước",
+                "RV-" + reviewer.getId(),
+                "Xóa chuyên gia khỏi danh mục phản biện",
+                reviewer.getName() + " (" + reviewer.getAffiliation() + ")"
+        );
+    }
+
+    private void ensureManuscriptActive(JournalManuscriptEntity ms) {
+        RecordLifecycleStatus status = ms.effectiveLifecycleStatus();
+        if (status != RecordLifecycleStatus.ACTIVE) {
+            throw new BusinessRuleException(
+                    "Bản thảo " + ms.getCode() + " đã kết thúc với trạng thái \"" + status.getLabel() + "\", không thể chỉnh sửa hay xử lý tiếp."
+            );
+        }
+    }
+
+    private List<String> sanitizeList(List<String> input) {
+        if (input == null) {
+            return List.of();
+        }
+        return input.stream()
+                .filter(StringUtils::hasText)
+                .map(String::trim)
+                .distinct()
+                .toList();
     }
 
     private void validateStepTransition(int current, int target) {

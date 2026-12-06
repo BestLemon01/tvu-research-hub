@@ -1,4 +1,6 @@
 import type {
+  AttachmentEntityType,
+  AttachmentRecord,
   CrossrefVerificationResult,
   McpRpcResponse,
 } from '../types/academic';
@@ -16,6 +18,10 @@ export interface SandboxRuntimeHandlers {
   verifyDoi: (doi: string) => Promise<CrossrefVerificationResult>;
   downloadHemisCsv: (sheet: 'NV' | 'BBKH') => Promise<void>;
   callMcp: (method: string, params?: Record<string, unknown>) => Promise<McpRpcResponse>;
+  listAttachments?: (entityType: AttachmentEntityType, entityId: string) => Promise<AttachmentRecord[]>;
+  uploadAttachment?: (entityType: AttachmentEntityType, entityId: string, file: File) => Promise<AttachmentRecord>;
+  downloadAttachment?: (attachmentId: string, filename: string) => Promise<void>;
+  deleteAttachment?: (attachmentId: string) => Promise<void>;
 }
 
 let activeHandlers: SandboxRuntimeHandlers | null = null;

@@ -10,6 +10,7 @@ import {
   Menu,
   Scale,
   ShieldCheck,
+  UserCog,
   X,
 } from 'lucide-react';
 import {
@@ -54,6 +55,9 @@ const AIGovernanceView = lazy(() =>
 const UserGuideView = lazy(() =>
   import('./components/UserGuideView').then((m) => ({ default: m.UserGuideView })),
 );
+const AdminConsoleView = lazy(() =>
+  import('./components/AdminConsoleView').then((m) => ({ default: m.AdminConsoleView })),
+);
 const SandboxWorkspace = lazy(() => import('./sandbox/SandboxWorkspace'));
 
 const NAV_ITEMS: Array<{
@@ -91,6 +95,12 @@ const NAV_ITEMS: Array<{
     label: 'Kiểm soát AI & MCP',
     breadcrumb: 'AI Control Plane / Proposals, MCP & Audit',
     icon: ShieldCheck,
+  },
+  {
+    id: 'admin_console',
+    label: 'Quản trị hệ thống',
+    breadcrumb: 'Quản trị / Tài khoản, Phân quyền & Phản biện',
+    icon: UserCog,
   },
   {
     id: 'user_guide',
@@ -465,6 +475,50 @@ export default function App() {
       showToast(`Liên thông Chiều 2 hoàn tất cho ${updated.code} (QĐ 287 đang chờ thẩm định).`);
     });
 
+  const handleRejectProject = (projectId: string, reason: string) =>
+    wrapAction(async () => {
+      const updated = await apiClient.rejectProject(projectId, reason);
+      showToast(`Đã từ chối hồ sơ đề tài ${updated.code}.`);
+    });
+
+  const handleWithdrawProject = (projectId: string, reason: string) =>
+    wrapAction(async () => {
+      const updated = await apiClient.withdrawProject(projectId, reason);
+      showToast(`Đã rút hồ sơ đề tài ${updated.code}.`);
+    });
+
+  const handleRejectManuscript = (manuscriptId: string, reason: string) =>
+    wrapAction(async () => {
+      const updated = await apiClient.rejectManuscript(manuscriptId, reason);
+      showToast(`Đã từ chối đăng bản thảo ${updated.code}.`);
+    });
+
+  const handleWithdrawManuscript = (manuscriptId: string, reason: string) =>
+    wrapAction(async () => {
+      const updated = await apiClient.withdrawManuscript(manuscriptId, reason);
+      showToast(`Đã rút bản thảo ${updated.code}.`);
+    });
+
+  const handleCreateReviewer = (payload: {
+    name: string;
+    academicTitle: string;
+    affiliation: string;
+    internalTvu: boolean;
+    unit: string;
+    narrowSpecialties: string[];
+    keywords: string[];
+  }) =>
+    wrapAction(async () => {
+      const created = await apiClient.createReviewer(payload);
+      showToast(`Đã thêm chuyên gia phản biện "${created.name}".`);
+    });
+
+  const handleDeleteReviewer = (reviewerId: string) =>
+    wrapAction(async () => {
+      await apiClient.deleteReviewer(reviewerId);
+      showToast('Đã xóa chuyên gia khỏi danh mục phản biện.');
+    });
+
   const handleAddOutput = (payload: {
     lecturerName: string;
     lecturerCode: string;
@@ -761,6 +815,8 @@ export default function App() {
               onAdvanceStage={handleAdvanceProjectStage}
               onRequestRevision={handleRequestProjectRevision}
               onSyncToJournal={handleSyncProjectToJournal}
+              onRejectProject={handleRejectProject}
+              onWithdrawProject={handleWithdrawProject}
               onOpenLinkedManuscript={(msId) => {
                 setSelectedManuscriptId(msId);
                 setActiveNav('journal');
@@ -783,6 +839,10 @@ export default function App() {
               onUpdateStep={handleUpdateJournalStep}
               onAssignReviewer={handleAssignReviewer}
               onSyncDoiToProject={handleSyncDoiToProject}
+              onRejectManuscript={handleRejectManuscript}
+              onWithdrawManuscript={handleWithdrawManuscript}
+              onCreateReviewer={handleCreateReviewer}
+              onDeleteReviewer={handleDeleteReviewer}
               onConfirmProposal={handleConfirmProposal}
               onRejectProposal={handleRejectProposal}
               onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
@@ -811,6 +871,16 @@ export default function App() {
               onConfirmProposal={handleConfirmProposal}
               onRejectProposal={handleRejectProposal}
               onMcpCompleted={() => scheduleRefresh(activeAccount, 200)}
+            />
+          )}
+
+          {activeNav === 'admin_console' && (
+            <AdminConsoleView
+              activeAccount={activeAccount}
+              reviewers={reviewers}
+              onCreateReviewer={handleCreateReviewer}
+              onDeleteReviewer={handleDeleteReviewer}
+              onNotify={showToast}
             />
           )}
 

@@ -24,6 +24,7 @@ import {
 import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { apiClient } from '../services/apiClient';
 import { AIReportPanel } from './AIReportPanel';
+import { AttachmentListPanel } from './AttachmentListPanel';
 
 interface QD402ModuleViewProps {
   activeAccount: SimulatedAccount;
@@ -43,6 +44,8 @@ interface QD402ModuleViewProps {
   onAdvanceStage: (projectId: string, note: string) => Promise<boolean>;
   onRequestRevision: (projectId: string, note: string) => Promise<boolean>;
   onSyncToJournal: (projectId: string) => Promise<boolean>;
+  onRejectProject?: (projectId: string, reason: string) => Promise<boolean>;
+  onWithdrawProject?: (projectId: string, reason: string) => Promise<boolean>;
   onOpenLinkedManuscript: (manuscriptId: string) => void;
   onConfirmProposal: (proposalId: string) => Promise<boolean>;
   onRejectProposal: (proposalId: string) => Promise<boolean>;
@@ -85,6 +88,8 @@ export function QD402ModuleView({
   onAdvanceStage,
   onRequestRevision,
   onSyncToJournal,
+  onRejectProject,
+  onWithdrawProject,
   onOpenLinkedManuscript,
   onConfirmProposal,
   onRejectProposal,
@@ -114,6 +119,8 @@ export function QD402ModuleView({
   const [aiError, setAiError] = useState<string | null>(null);
   const [officerNote, setOfficerNote] = useState('');
   const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [closeMode, setCloseMode] = useState<'reject' | 'withdraw' | null>(null);
+  const [closeReason, setCloseReason] = useState('');
   const selectedIdRef = useRef<string>('');
   const abortRef = useRef<AbortController | null>(null);
 
@@ -125,6 +132,8 @@ export function QD402ModuleView({
       setAiResult(null);
       setAiError(null);
       setOfficerNote('');
+      setCloseMode(null);
+      setCloseReason('');
       setIsAnalyzing(false);
     }
   }, [selectedProject?.id]);
@@ -207,13 +216,36 @@ export function QD402ModuleView({
     }
   };
 
+  const isProjectClosed =
+    selectedProject?.lifecycleStatus === 'REJECTED' || selectedProject?.lifecycleStatus === 'WITHDRAWN';
+
   const canEditDossier =
     Boolean(selectedProject) &&
+    !isProjectClosed &&
+    selectedProject?.stage !== 'Lưu trữ' &&
     (activeAccount.permissions.canApproveProjectStage ||
       (activeAccount.role === 'pi' &&
         selectedProject?.ownerUsername === activeAccount.username &&
+        selectedProject.stage !== 'Nghiệm thu'));
+
+  const canRejectSelected =
+    Boolean(selectedProject) &&
+    !isProjectClosed &&
+    selectedProject.stage !== 'Lưu trữ' &&
+    Boolean(activeAccount.permissions.canRejectProject || activeAccount.permissions.canApproveProjectStage) &&
+    Boolean(onRejectProject);
+
+  const canWithdrawSelected =
+    Boolean(selectedProject) &&
+    !isProjectClosed &&
+    selectedProject.stage !== 'Lưu trữ' &&
+    Boolean(onWithdrawProject) &&
+    (activeAccount.role === 'research_manager' ||
+      activeAccount.role === 'executive_board' ||
+      (activeAccount.role === 'pi' &&
+        selectedProject.ownerUsername === activeAccount.username &&
         selectedProject.stage !== 'Nghiệm thu' &&
-        selectedProject.stage !== 'Lưu trữ'));
+        selectedProject.stage !== 'Hoàn thiện'));
 
   const handleSaveDossier = async () => {
     if (!selectedProject || !dossierInput.trim()) return;
@@ -475,7 +507,19 @@ export function QD402ModuleView({
                   >
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                       <span className="font-mono font-semibold text-slate-900">{p.code}</span>
-                      <span className="font-medium text-[#1E3A8A]">{p.stage}</span>
+                      <span className="flex items-center gap-1.5">
+                        {p.lifecycleStatus === 'REJECTED' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200 rounded">
+                            Từ chối
+                          </span>
+                        )}
+                        {p.lifecycleStatus === 'WITHDRAWN' && (
+                          <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 rounded">
+                            Đã rút
+                          </span>
+                        )}
+                        <span className="font-medium text-[#1E3A8A]">{p.stage}</span>
+                      </span>
                     </div>
                     <p className="text-sm font-semibold text-slate-900 mt-1 line-clamp-2">{p.title}</p>
                     <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
@@ -523,6 +567,12 @@ export function QD402ModuleView({
                     Chủ nhiệm: <strong className="font-semibold text-slate-900">{selectedProject.principalInvestigator}</strong> ({selectedProject.unit}) · Hạn mốc:{' '}
                     <span className="font-mono tabular-nums">{selectedProject.deadlineDate}</span>
                   </p>
+                  {isProjectClosed && (
+                    <div className="mt-2.5 px-3 py-2 rounded-lg text-xs bg-red-50 border border-red-200 text-red-800">
+                      <strong>{selectedProject.lifecycleStatus === 'REJECTED' ? 'Hồ sơ đã bị từ chối / Không đạt' : 'Hồ sơ đã rút'}:</strong>{' '}
+                      {selectedProject.closureReason || 'Không có ghi chú lý do.'}
+                    </div>
+                  )}
                 </div>
 
                 <div className="shrink-0">
@@ -692,12 +742,23 @@ export function QD402ModuleView({
                 </div>
               </div>
 
+              <AttachmentListPanel
+                entityType="PROJECT"
+                entityId={selectedProject.id}
+                canUpload={canEditDossier}
+                canDelete={canEditDossier}
+              />
+
               <div className="pt-4 border-t border-slate-200 space-y-3">
                 <div className="flex items-center gap-2 text-xs font-semibold text-slate-900">
                   <UserCheck className="w-4 h-4 text-[#1E3A8A]" />
                   <span>Quyết định của Cán bộ Quản lý KH&amp;CN (Con người phê duyệt)</span>
                 </div>
-                {activeAccount.permissions.canApproveProjectStage ? (
+                {isProjectClosed ? (
+                  <p className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2.5">
+                    Hồ sơ đã đóng ở trạng thái <strong>{selectedProject.lifecycleStatusLabel}</strong> — khóa mọi thao tác phê duyệt/chuyển giai đoạn.
+                  </p>
+                ) : activeAccount.permissions.canApproveProjectStage ? (
                   <div className="space-y-2.5">
                     <input
                       type="text"
@@ -770,6 +831,84 @@ export function QD402ModuleView({
                   <p className="text-xs text-slate-600">
                     Cập nhật gần nhất: <span className="font-medium text-slate-900">{selectedProject.humanApprovalNote}</span>
                   </p>
+                )}
+
+                {(canRejectSelected || canWithdrawSelected) && (
+                  <div className="pt-2 border-t border-slate-100 space-y-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {canWithdrawSelected && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => {
+                            setCloseMode(closeMode === 'withdraw' ? null : 'withdraw');
+                            setCloseReason('');
+                          }}
+                          className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100"
+                        >
+                          Rút hồ sơ đề tài
+                        </button>
+                      )}
+                      {canRejectSelected && (
+                        <button
+                          type="button"
+                          disabled={busyAction !== null}
+                          onClick={() => {
+                            setCloseMode(closeMode === 'reject' ? null : 'reject');
+                            setCloseReason('');
+                          }}
+                          className="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
+                        >
+                          Từ chối / Không đạt
+                        </button>
+                      )}
+                    </div>
+                    {closeMode && (
+                      <div className="p-3 bg-red-50/70 border border-red-200 rounded-lg space-y-2 text-xs">
+                        <div className="font-semibold text-red-900">
+                          {closeMode === 'reject' ? 'Xác nhận Từ chối / Không đạt đề tài' : 'Xác nhận Rút hồ sơ đề tài'} ({selectedProject.code})
+                        </div>
+                        <input
+                          type="text"
+                          value={closeReason}
+                          onChange={(e) => setCloseReason(e.target.value)}
+                          placeholder="Nhập lý do chi tiết (tối thiểu 5 ký tự)..."
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-red-200 rounded-md"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setCloseMode(null)}
+                            className="px-2.5 py-1 text-xs bg-white border border-slate-200 rounded-md"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            disabled={closeReason.trim().length < 5 || busyAction !== null}
+                            onClick={() => {
+                              const mode = closeMode;
+                              const reason = closeReason.trim();
+                              void runBusy(
+                                mode,
+                                () =>
+                                  mode === 'reject'
+                                    ? onRejectProject!(selectedProject.id, reason)
+                                    : onWithdrawProject!(selectedProject.id, reason),
+                                () => {
+                                  setCloseMode(null);
+                                  setCloseReason('');
+                                },
+                              );
+                            }}
+                            className="px-3 py-1 text-xs font-semibold text-white bg-red-700 rounded-md hover:bg-red-800 disabled:opacity-50"
+                          >
+                            {closeMode === 'reject' ? 'Xác nhận Từ chối' : 'Xác nhận Rút hồ sơ'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
               </div>
             </section>

@@ -1,6 +1,7 @@
 package com.tvu.research.entity;
 
 import com.tvu.research.entity.enums.Qd402Stage;
+import com.tvu.research.entity.enums.RecordLifecycleStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -76,6 +77,18 @@ public class ResearchProjectEntity extends BaseAuditEntity {
 
     @Column(name = "human_approval_note", length = 1000)
     private String humanApprovalNote;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lifecycle_status", length = 24)
+    @Builder.Default
+    private RecordLifecycleStatus lifecycleStatus = RecordLifecycleStatus.ACTIVE;
+
+    @Column(name = "closure_reason", length = 1000)
+    private String closureReason;
+
+    public RecordLifecycleStatus effectiveLifecycleStatus() {
+        return lifecycleStatus == null ? RecordLifecycleStatus.ACTIVE : lifecycleStatus;
+    }
 
     @OneToMany(mappedBy = "project", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @OrderBy("sortOrder ASC")

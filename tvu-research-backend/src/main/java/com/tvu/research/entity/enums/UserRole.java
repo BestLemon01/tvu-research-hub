@@ -32,7 +32,7 @@ public enum UserRole {
             "executive_board",
             "Ban Giám hiệu",
             "dashboard",
-            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "user_guide"),
+            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "admin_console", "user_guide"),
             "Chế độ Báo cáo Ban Giám hiệu: Toàn quyền tổng hợp điều hành AI (Prompt 2.4), giám sát cảnh báo rủi ro tiến độ, kiểm tra nhật ký phê duyệt và xuất báo cáo HEMIS."
     );
 
@@ -65,6 +65,10 @@ public enum UserRole {
                 Map.entry("canApproveOutputQD287", this == RESEARCH_MANAGER),
                 Map.entry("canExportHemis", this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
                 Map.entry("canViewGovernance", this != PI),
+                Map.entry("canManageUsers", this == EXECUTIVE_BOARD),
+                Map.entry("canManageReviewers", this == JOURNAL_MANAGER || this == EXECUTIVE_BOARD),
+                Map.entry("canRejectProject", this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
+                Map.entry("canRejectManuscript", this == JOURNAL_MANAGER || this == EXECUTIVE_BOARD),
                 Map.entry("scopeNote", scopeNote)
         );
     }

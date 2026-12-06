@@ -45,10 +45,14 @@ public class DashboardServiceImpl implements IDashboardService {
         List<ResearchOutputEntity> outputs = outputRepository.findAllByDeletedFalseOrderByIdDesc();
 
         List<ResearchProjectResponse> overdueOrSoon = projects.stream()
-                .filter(p -> p.getDaysUntilDeadline() <= 10 && !Qd402Stage.LUU_TRU.name().equals(p.getStageCode()))
+                .filter(p -> "ACTIVE".equals(p.getLifecycleStatus())
+                        && p.getDaysUntilDeadline() <= 10
+                        && !Qd402Stage.LUU_TRU.name().equals(p.getStageCode()))
                 .toList();
         List<JournalManuscriptResponse> stalled = manuscripts.stream()
-                .filter(m -> m.getStep() == 6 && m.getDaysInCurrentStep() > 14)
+                .filter(m -> "ACTIVE".equals(m.getLifecycleStatus())
+                        && m.getStep() == 6
+                        && m.getDaysInCurrentStep() > 14)
                 .toList();
 
         int linkedCount = (int) projects.stream().filter(p -> p.getLinkedManuscriptId() != null).count();

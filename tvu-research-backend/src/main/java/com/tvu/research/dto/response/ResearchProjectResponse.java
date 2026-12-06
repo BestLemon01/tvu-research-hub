@@ -41,6 +41,9 @@ public class ResearchProjectResponse {
     private final String publishedDoi;
     private final String publishedCitation;
     private final String humanApprovalNote;
+    private final String lifecycleStatus;
+    private final String lifecycleStatusLabel;
+    private final String closureReason;
 
     @Getter
     @Builder
@@ -82,10 +85,15 @@ public class ResearchProjectResponse {
                 .rawDossierText(entity.getRawDossierText())
                 .checklist(entity.getChecklistItems().stream().map(ChecklistItemResponse::from).toList())
                 .linkedManuscriptId(entity.getLinkedManuscriptId())
-                .eligibleForJournalSync(entity.getStage().isEligibleForJournalSync() && entity.getLinkedManuscriptId() == null)
+                .eligibleForJournalSync(entity.effectiveLifecycleStatus() == com.tvu.research.entity.enums.RecordLifecycleStatus.ACTIVE
+                        && entity.getStage().isEligibleForJournalSync()
+                        && entity.getLinkedManuscriptId() == null)
                 .publishedDoi(entity.getPublishedDoi())
                 .publishedCitation(entity.getPublishedCitation())
                 .humanApprovalNote(entity.getHumanApprovalNote())
+                .lifecycleStatus(entity.effectiveLifecycleStatus().name())
+                .lifecycleStatusLabel(entity.effectiveLifecycleStatus().getLabel())
+                .closureReason(entity.getClosureReason())
                 .build();
     }
 }

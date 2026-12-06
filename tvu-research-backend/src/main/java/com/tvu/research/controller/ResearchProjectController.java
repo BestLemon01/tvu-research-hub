@@ -1,6 +1,7 @@
 package com.tvu.research.controller;
 
 import com.tvu.research.dto.ApiResponse;
+import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateProjectRequest;
 import com.tvu.research.dto.request.ProjectDecisionRequest;
 import com.tvu.research.dto.request.UpdateChecklistItemRequest;
@@ -104,5 +105,25 @@ public class ResearchProjectController {
     public ResponseEntity<ApiResponse<JournalManuscriptResponse>> syncToJournal(@PathVariable Long id) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.created("Liên thông Chiều 1 thành công", projectService.syncProjectToJournal(id)));
+    }
+
+    @Operation(summary = "Reject / fail a QĐ 402 research project with explicit reason (Research Manager or Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_OR_EXEC)
+    @PostMapping("/{id}/reject")
+    public ResponseEntity<ApiResponse<ResearchProjectResponse>> reject(
+            @PathVariable Long id,
+            @Valid @RequestBody CloseRecordRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã từ chối hồ sơ đề tài", projectService.rejectProject(id, request)));
+    }
+
+    @Operation(summary = "Withdraw a QĐ 402 research project (owning PI before Nghiệm thu, or Research Manager / Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PostMapping("/{id}/withdraw")
+    public ResponseEntity<ApiResponse<ResearchProjectResponse>> withdraw(
+            @PathVariable Long id,
+            @Valid @RequestBody CloseRecordRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã rút hồ sơ đề tài", projectService.withdrawProject(id, request)));
     }
 }

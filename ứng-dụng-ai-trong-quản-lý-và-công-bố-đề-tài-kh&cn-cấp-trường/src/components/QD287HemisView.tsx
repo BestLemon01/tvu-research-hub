@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clock, Download, Plus, Sparkles } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { CheckCircle2, Clock, Download, Paperclip, Plus, Sparkles } from 'lucide-react';
 import type {
   ProductCategoryQD287,
   ResearchOutputRecord,
@@ -9,6 +9,7 @@ import { calculateQD287Hours, QD287_BASE_HOURS } from '../utils/qd287Calculator'
 import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { apiClient } from '../services/apiClient';
 import { AIReportPanel } from './AIReportPanel';
+import { AttachmentListPanel } from './AttachmentListPanel';
 
 interface QD287HemisViewProps {
   activeAccount: SimulatedAccount;
@@ -49,6 +50,7 @@ export function QD287HemisView({
   const [evidenceCode, setEvidenceCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [expandedOutputId, setExpandedOutputId] = useState<string | null>(null);
 
   const parsedAuthors = Math.max(1, Math.min(50, Math.floor(Number(totalAuthorsInput) || 1)));
   const previewHours = calculateQD287Hours(category, parsedAuthors, role);
@@ -401,7 +403,8 @@ export function QD287HemisView({
             </thead>
             <tbody className="divide-y divide-slate-100 text-xs">
               {hemisRows.map((row) => (
-                <tr key={row.id} className="hover:bg-slate-50/70">
+                <Fragment key={row.id}>
+                <tr className="hover:bg-slate-50/70">
                   <td className="py-3 px-4 font-mono font-medium text-slate-900 whitespace-nowrap">{row.lecturerCode}</td>
                   <td className="py-3 px-4">
                     <div className="font-medium text-slate-900">{row.lecturerName}</div>
@@ -418,7 +421,17 @@ export function QD287HemisView({
                   </td>
                   <td className="py-3 px-4">
                     <div className="font-mono text-slate-800">{row.evidenceCode}</div>
-                    <div className="text-slate-500">{row.sourceOrigin}</div>
+                    <div className="flex items-center gap-2 mt-0.5">
+                      <span className="text-slate-500">{row.sourceOrigin}</span>
+                      <button
+                        type="button"
+                        onClick={() => setExpandedOutputId(expandedOutputId === row.id ? null : row.id)}
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-[#1E3A8A] hover:underline"
+                      >
+                        <Paperclip className="w-3 h-3" />
+                        <span>{expandedOutputId === row.id ? 'Ẩn tệp' : 'Tệp gốc'}</span>
+                      </button>
+                    </div>
                   </td>
                   <td className="py-3 px-4 text-right whitespace-nowrap">
                     {row.status === 'Đã thẩm định' ? (
@@ -444,6 +457,28 @@ export function QD287HemisView({
                     )}
                   </td>
                 </tr>
+                {expandedOutputId === row.id && (
+                  <tr className="bg-slate-50/70">
+                    <td colSpan={8} className="px-4 pb-3 pt-1">
+                      <AttachmentListPanel
+                        entityType="OUTPUT"
+                        entityId={row.id}
+                        title={`Tệp minh chứng gốc QĐ 287 — ${row.evidenceCode}`}
+                        canUpload={
+                          activeAccount.role === 'research_manager' ||
+                          activeAccount.role === 'executive_board' ||
+                          (activeAccount.role === 'pi' && row.status !== 'Đã thẩm định')
+                        }
+                        canDelete={
+                          activeAccount.role === 'research_manager' ||
+                          activeAccount.role === 'executive_board' ||
+                          (activeAccount.role === 'pi' && row.status !== 'Đã thẩm định')
+                        }
+                      />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))}
             </tbody>
           </table>

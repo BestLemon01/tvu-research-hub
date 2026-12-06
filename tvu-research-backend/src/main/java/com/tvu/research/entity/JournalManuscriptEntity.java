@@ -1,5 +1,6 @@
 package com.tvu.research.entity;
 
+import com.tvu.research.entity.enums.RecordLifecycleStatus;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -80,4 +81,16 @@ public class JournalManuscriptEntity extends BaseAuditEntity {
 
     @Column(name = "synced_to_project", nullable = false)
     private boolean syncedToProject;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "lifecycle_status", length = 24)
+    @Builder.Default
+    private RecordLifecycleStatus lifecycleStatus = RecordLifecycleStatus.ACTIVE;
+
+    @Column(name = "closure_reason", length = 1000)
+    private String closureReason;
+
+    public RecordLifecycleStatus effectiveLifecycleStatus() {
+        return lifecycleStatus == null ? RecordLifecycleStatus.ACTIVE : lifecycleStatus;
+    }
 }

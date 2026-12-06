@@ -17,3 +17,6 @@ tvu:
     rate-limit-per-minute: 100
     auth-rate-limit-per-minute: 500
     crossref-enabled: false
+  storage:
+    mode: local
+    local-dir: ${java.io.tmpdir}/tvu-research-test-uploads

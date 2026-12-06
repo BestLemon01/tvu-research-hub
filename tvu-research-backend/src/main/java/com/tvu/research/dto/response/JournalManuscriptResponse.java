@@ -38,6 +38,9 @@ public class JournalManuscriptResponse {
     private final String volumeIssue;
     private final Integer publicationYear;
     private final boolean syncedToProject;
+    private final String lifecycleStatus;
+    private final String lifecycleStatusLabel;
+    private final String closureReason;
 
     public static JournalManuscriptResponse from(JournalManuscriptEntity entity) {
         return from(entity, true);
@@ -68,6 +71,9 @@ public class JournalManuscriptResponse {
                 .volumeIssue(entity.getVolumeIssue())
                 .publicationYear(entity.getPublicationYear())
                 .syncedToProject(entity.isSyncedToProject())
+                .lifecycleStatus(entity.effectiveLifecycleStatus().name())
+                .lifecycleStatusLabel(entity.effectiveLifecycleStatus().getLabel())
+                .closureReason(entity.getClosureReason())
                 .build();
     }
 }

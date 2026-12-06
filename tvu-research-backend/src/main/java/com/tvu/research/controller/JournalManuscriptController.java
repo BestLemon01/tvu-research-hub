@@ -2,10 +2,12 @@ package com.tvu.research.controller;
 
 import com.tvu.research.dto.ApiResponse;
 import com.tvu.research.dto.request.AssignReviewerRequest;
+import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateManuscriptRequest;
 import com.tvu.research.dto.request.PublishDoiRequest;
 import com.tvu.research.dto.request.UpdateManuscriptRequest;
 import com.tvu.research.dto.request.UpdateManuscriptStepRequest;
+import com.tvu.research.dto.request.UpsertReviewerRequest;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ReviewerResponse;
 import com.tvu.research.security.RoleConstants;
@@ -100,5 +102,53 @@ public class JournalManuscriptController {
     @GetMapping("/manuscripts/verify-doi")
     public ResponseEntity<ApiResponse<ICrossrefService.CrossrefVerificationResult>> verifyDoi(@RequestParam String doi) {
         return ResponseEntity.ok(ApiResponse.ok(crossrefService.verifyDoi(doi)));
+    }
+
+    @Operation(summary = "Reject a journal manuscript with reason (Journal Manager or Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @PostMapping("/manuscripts/{id}/reject")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> rejectManuscript(
+            @PathVariable Long id,
+            @Valid @RequestBody CloseRecordRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã từ chối đăng bản thảo", journalService.rejectManuscript(id, request)));
+    }
+
+    @Operation(summary = "Withdraw a journal manuscript (owning PI before step 10, or Journal Manager / Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PostMapping("/manuscripts/{id}/withdraw")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> withdrawManuscript(
+            @PathVariable Long id,
+            @Valid @RequestBody CloseRecordRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã rút bản thảo bài báo", journalService.withdrawManuscript(id, request)));
+    }
+
+    @Operation(summary = "Create a peer reviewer profile (Journal Manager or Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @PostMapping("/reviewers")
+    public ResponseEntity<ApiResponse<ReviewerResponse>> createReviewer(
+            @Valid @RequestBody UpsertReviewerRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.created("Đã thêm chuyên gia phản biện mới", journalService.createReviewer(request)));
+    }
+
+    @Operation(summary = "Update a peer reviewer profile (Journal Manager or Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @PutMapping("/reviewers/{id}")
+    public ResponseEntity<ApiResponse<ReviewerResponse>> updateReviewer(
+            @PathVariable Long id,
+            @Valid @RequestBody UpsertReviewerRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật chuyên gia phản biện", journalService.updateReviewer(id, request)));
+    }
+
+    @Operation(summary = "Delete an unused peer reviewer profile (Journal Manager or Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_OR_EXEC)
+    @DeleteMapping("/reviewers/{id}")
+    public ResponseEntity<ApiResponse<Void>> deleteReviewer(@PathVariable Long id) {
+        journalService.deleteReviewer(id);
+        return ResponseEntity.ok(ApiResponse.ok("Đã xóa chuyên gia phản biện", null));
     }
 }

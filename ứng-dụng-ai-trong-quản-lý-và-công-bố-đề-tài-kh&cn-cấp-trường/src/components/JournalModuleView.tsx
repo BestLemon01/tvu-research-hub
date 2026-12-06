@@ -24,6 +24,7 @@ import { runAIAnalysis, type AIAnalyzeResponse } from '../services/aiClient';
 import { apiClient } from '../services/apiClient';
 import { checkConflictOfInterest, isReviewerAlreadyAssigned } from '../utils/coiChecker';
 import { AIReportPanel } from './AIReportPanel';
+import { AttachmentListPanel } from './AttachmentListPanel';
 
 interface JournalModuleViewProps {
   activeAccount: SimulatedAccount;
@@ -48,6 +49,18 @@ interface JournalModuleViewProps {
     volumeIssue: string,
     year: number,
   ) => Promise<boolean>;
+  onRejectManuscript?: (manuscriptId: string, reason: string) => Promise<boolean>;
+  onWithdrawManuscript?: (manuscriptId: string, reason: string) => Promise<boolean>;
+  onCreateReviewer?: (payload: {
+    name: string;
+    academicTitle: string;
+    affiliation: string;
+    internalTvu: boolean;
+    unit: string;
+    narrowSpecialties: string[];
+    keywords: string[];
+  }) => Promise<boolean>;
+  onDeleteReviewer?: (reviewerId: string) => Promise<boolean>;
   onConfirmProposal: (proposalId: string) => Promise<boolean>;
   onRejectProposal: (proposalId: string) => Promise<boolean>;
   onAiCompleted?: () => void;
@@ -64,6 +77,10 @@ export function JournalModuleView({
   onUpdateStep,
   onAssignReviewer,
   onSyncDoiToProject,
+  onRejectManuscript,
+  onWithdrawManuscript,
+  onCreateReviewer,
+  onDeleteReviewer,
   onConfirmProposal,
   onRejectProposal,
   onAiCompleted,
@@ -100,10 +117,21 @@ export function JournalModuleView({
   const [yearInput, setYearInput] = useState(new Date().getFullYear());
   const [doiCheck, setDoiCheck] = useState<CrossrefVerificationResult | null>(null);
   const [checkingDoi, setCheckingDoi] = useState(false);
+  const [closeMode, setCloseMode] = useState<'reject' | 'withdraw' | null>(null);
+  const [closeReason, setCloseReason] = useState('');
+  const [showAddReviewer, setShowAddReviewer] = useState(false);
+  const [rvName, setRvName] = useState('');
+  const [rvTitle, setRvTitle] = useState('Tiến sĩ');
+  const [rvAffiliation, setRvAffiliation] = useState('');
+  const [rvUnit, setRvUnit] = useState('');
+  const [rvInternal, setRvInternal] = useState(false);
+  const [rvSpecs, setRvSpecs] = useState('');
 
   useEffect(() => {
     selectedMsIdRef.current = selectedMs?.id ?? '';
     setPendingCoiReviewer(null);
+    setCloseMode(null);
+    setCloseReason('');
     abortRef.current?.abort();
     if (selectedMs) {
       setManuscriptInput(selectedMs.rawManuscriptText);
@@ -446,6 +474,18 @@ export function JournalModuleView({
                         <span className="font-mono text-emerald-700">DOI: {m.doi}</span>
                       </>
                     )}
+                    {m.lifecycleStatus === 'REJECTED' && (
+                      <>
+                        <span>·</span>
+                        <span className="font-semibold text-red-700">Từ chối đăng</span>
+                      </>
+                    )}
+                    {m.lifecycleStatus === 'WITHDRAWN' && (
+                      <>
+                        <span>·</span>
+                        <span className="font-semibold text-slate-600">Đã rút bài</span>
+                      </>
+                    )}
                   </div>
                 </button>
               );
@@ -471,6 +511,12 @@ export function JournalModuleView({
                 <p className="text-xs text-slate-600 mt-1.5">
                   Tác giả: <strong className="font-semibold text-slate-900">{selectedMs.authors}</strong> · {selectedMs.affiliation}
                 </p>
+                {(selectedMs.lifecycleStatus === 'REJECTED' || selectedMs.lifecycleStatus === 'WITHDRAWN') && (
+                  <div className="mt-2.5 px-3 py-2 rounded-lg text-xs bg-red-50 border border-red-200 text-red-800">
+                    <strong>{selectedMs.lifecycleStatus === 'REJECTED' ? 'Bản thảo đã bị từ chối đăng' : 'Bản thảo đã rút'}:</strong>{' '}
+                    {selectedMs.closureReason || 'Không có ghi chú lý do.'}
+                  </div>
+                )}
               </div>
 
               <div>
@@ -480,7 +526,10 @@ export function JournalModuleView({
                       ? 'Quy trình 12 bước (Backend chặn nhảy cóc: chỉ tiến/lùi từng bước hợp lệ)'
                       : `Tiến trình Tòa soạn 12 bước (Chế độ ${activeAccount.roleLabel}: Chỉ theo dõi)`}
                   </span>
-                  {activeAccount.permissions.canManageJournalSteps && selectedMs.step < 12 && (
+                  {activeAccount.permissions.canManageJournalSteps &&
+                    selectedMs.step < 12 &&
+                    selectedMs.lifecycleStatus !== 'REJECTED' &&
+                    selectedMs.lifecycleStatus !== 'WITHDRAWN' && (
                     <button
                       type="button"
                       disabled={busyAction !== null}
@@ -502,6 +551,8 @@ export function JournalModuleView({
                     const passed = stepNum < selectedMs.step;
                     const allowedJump =
                       activeAccount.permissions.canManageJournalSteps &&
+                      selectedMs.lifecycleStatus !== 'REJECTED' &&
+                      selectedMs.lifecycleStatus !== 'WITHDRAWN' &&
                       selectedMs.step < 12 &&
                       (stepNum === selectedMs.step + 1 ||
                         stepNum === selectedMs.step - 1 ||
@@ -641,6 +692,101 @@ export function JournalModuleView({
                   </span>
                 </div>
 
+                {(activeAccount.permissions.canManageReviewers || activeAccount.permissions.canAssignReviewers) && onCreateReviewer && (
+                  <div className="space-y-2">
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => setShowAddReviewer((v) => !v)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-[#1E3A8A] bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{showAddReviewer ? 'Đóng biểu mẫu' : 'Thêm chuyên gia phản biện'}</span>
+                      </button>
+                    </div>
+                    {showAddReviewer && (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void runBusy('add-rev', async () => {
+                            const ok = await onCreateReviewer({
+                              name: rvName.trim(),
+                              academicTitle: rvTitle.trim(),
+                              affiliation: rvAffiliation.trim(),
+                              internalTvu: rvInternal,
+                              unit: rvUnit.trim(),
+                              narrowSpecialties: rvSpecs.split(',').map((s) => s.trim()).filter(Boolean),
+                              keywords: [],
+                            });
+                            if (ok) {
+                              setRvName('');
+                              setRvAffiliation('');
+                              setRvUnit('');
+                              setRvSpecs('');
+                              setShowAddReviewer(false);
+                            }
+                            return ok;
+                          });
+                        }}
+                        className="p-3 bg-slate-50 border border-slate-200 rounded-lg grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
+                      >
+                        <input
+                          type="text"
+                          required
+                          value={rvName}
+                          onChange={(e) => setRvName(e.target.value)}
+                          placeholder="Họ tên chuyên gia *"
+                          className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-md"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={rvTitle}
+                          onChange={(e) => setRvTitle(e.target.value)}
+                          placeholder="Học hàm / học vị *"
+                          className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-md"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={rvAffiliation}
+                          onChange={(e) => setRvAffiliation(e.target.value)}
+                          placeholder="Cơ quan công tác *"
+                          className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-md"
+                        />
+                        <input
+                          type="text"
+                          required
+                          value={rvUnit}
+                          onChange={(e) => setRvUnit(e.target.value)}
+                          placeholder="Đơn vị / Khoa *"
+                          className="px-2.5 py-1.5 bg-white border border-slate-200 rounded-md"
+                        />
+                        <input
+                          type="text"
+                          value={rvSpecs}
+                          onChange={(e) => setRvSpecs(e.target.value)}
+                          placeholder="Chuyên môn hẹp (cách nhau dấu phẩy)"
+                          className="sm:col-span-2 px-2.5 py-1.5 bg-white border border-slate-200 rounded-md"
+                        />
+                        <label className="flex items-center gap-1.5 text-slate-700">
+                          <input type="checkbox" checked={rvInternal} onChange={(e) => setRvInternal(e.target.checked)} />
+                          <span>Nội bộ ĐH Trưng Vương</span>
+                        </label>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="submit"
+                            disabled={busyAction === 'add-rev'}
+                            className="px-3 py-1 font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 disabled:opacity-50"
+                          >
+                            {busyAction === 'add-rev' ? 'Đang lưu...' : 'Lưu phản biện'}
+                          </button>
+                        </div>
+                      </form>
+                    )}
+                  </div>
+                )}
+
                 <div className="border border-slate-200 rounded-lg overflow-hidden">
                   <table className="w-full text-left border-collapse">
                     <thead>
@@ -655,7 +801,10 @@ export function JournalModuleView({
                       {reviewers.map((rev) => {
                         const coi = checkConflictOfInterest(selectedMs, rev);
                         const alreadyAssigned = isReviewerAlreadyAssigned(selectedMs.assignedReviewers, rev);
-                        const lockedByStep = selectedMs.step >= 10;
+                        const lockedByStep =
+                          selectedMs.step >= 10 ||
+                          selectedMs.lifecycleStatus === 'REJECTED' ||
+                          selectedMs.lifecycleStatus === 'WITHDRAWN';
                         return (
                           <tr key={rev.id} className="hover:bg-slate-50/60">
                             <td className="py-2 px-3">
@@ -803,7 +952,9 @@ export function JournalModuleView({
                     Máy chủ tự đối chiếu CSDL chuyên gia &amp; COI trước khi gửi bản thảo đã che PII tới AI.
                   </span>
                   <div className="flex flex-wrap items-center gap-2">
-                    {canEditManuscript && (
+                    {canEditManuscript &&
+                      selectedMs.lifecycleStatus !== 'REJECTED' &&
+                      selectedMs.lifecycleStatus !== 'WITHDRAWN' && (
                       <button
                         type="button"
                         onClick={() => void handleSaveManuscript()}
@@ -830,6 +981,116 @@ export function JournalModuleView({
                   </div>
                 </div>
               </div>
+
+              <AttachmentListPanel
+                entityType="MANUSCRIPT"
+                entityId={selectedMs.id}
+                canUpload={
+                  canEditManuscript &&
+                  selectedMs.step < 12 &&
+                  selectedMs.lifecycleStatus !== 'REJECTED' &&
+                  selectedMs.lifecycleStatus !== 'WITHDRAWN'
+                }
+                canDelete={
+                  canEditManuscript &&
+                  selectedMs.step < 12 &&
+                  selectedMs.lifecycleStatus !== 'REJECTED' &&
+                  selectedMs.lifecycleStatus !== 'WITHDRAWN'
+                }
+              />
+
+              {selectedMs.lifecycleStatus !== 'REJECTED' &&
+                selectedMs.lifecycleStatus !== 'WITHDRAWN' &&
+                selectedMs.step < 12 &&
+                ((onRejectManuscript && (activeAccount.permissions.canRejectManuscript || activeAccount.permissions.canManageJournalSteps)) ||
+                  (onWithdrawManuscript &&
+                    (activeAccount.role === 'journal_manager' ||
+                      activeAccount.role === 'executive_board' ||
+                      (activeAccount.role === 'pi' &&
+                        selectedMs.ownerUsername === activeAccount.username &&
+                        selectedMs.step < 10)))) && (
+                  <div className="pt-3 border-t border-slate-200 space-y-2">
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      {onWithdrawManuscript &&
+                        (activeAccount.role === 'journal_manager' ||
+                          activeAccount.role === 'executive_board' ||
+                          (activeAccount.role === 'pi' &&
+                            selectedMs.ownerUsername === activeAccount.username &&
+                            selectedMs.step < 10)) && (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => {
+                              setCloseMode(closeMode === 'withdraw' ? null : 'withdraw');
+                              setCloseReason('');
+                            }}
+                            className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-300 rounded-lg hover:bg-slate-100"
+                          >
+                            Rút bản thảo bài báo
+                          </button>
+                        )}
+                      {onRejectManuscript &&
+                        (activeAccount.permissions.canRejectManuscript || activeAccount.permissions.canManageJournalSteps) && (
+                          <button
+                            type="button"
+                            disabled={busyAction !== null}
+                            onClick={() => {
+                              setCloseMode(closeMode === 'reject' ? null : 'reject');
+                              setCloseReason('');
+                            }}
+                            className="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-lg hover:bg-red-100"
+                          >
+                            Từ chối đăng bài
+                          </button>
+                        )}
+                    </div>
+                    {closeMode && (
+                      <div className="p-3 bg-red-50/70 border border-red-200 rounded-lg space-y-2 text-xs">
+                        <div className="font-semibold text-red-900">
+                          {closeMode === 'reject' ? 'Xác nhận Từ chối đăng bản thảo' : 'Xác nhận Rút bản thảo'} ({selectedMs.code})
+                        </div>
+                        <input
+                          type="text"
+                          value={closeReason}
+                          onChange={(e) => setCloseReason(e.target.value)}
+                          placeholder="Nhập lý do chi tiết (tối thiểu 5 ký tự)..."
+                          className="w-full px-3 py-1.5 text-xs bg-white border border-red-200 rounded-md"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setCloseMode(null)}
+                            className="px-2.5 py-1 text-xs bg-white border border-slate-200 rounded-md"
+                          >
+                            Hủy
+                          </button>
+                          <button
+                            type="button"
+                            disabled={closeReason.trim().length < 5 || busyAction !== null}
+                            onClick={() => {
+                              const mode = closeMode;
+                              const reason = closeReason.trim();
+                              void runBusy(mode, async () => {
+                                const ok =
+                                  mode === 'reject'
+                                    ? await onRejectManuscript!(selectedMs.id, reason)
+                                    : await onWithdrawManuscript!(selectedMs.id, reason);
+                                if (ok) {
+                                  setCloseMode(null);
+                                  setCloseReason('');
+                                }
+                                return ok;
+                              });
+                            }}
+                            className="px-3 py-1 text-xs font-semibold text-white bg-red-700 rounded-md hover:bg-red-800 disabled:opacity-50"
+                          >
+                            {closeMode === 'reject' ? 'Xác nhận Từ chối đăng' : 'Xác nhận Rút bài'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
             </section>
 
             <AIReportPanel

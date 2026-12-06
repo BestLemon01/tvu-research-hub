@@ -26,6 +26,8 @@ import {
   type ActiveNavSection,
   type AiProposalRecord,
   type AiRunRecord,
+  type AttachmentEntityType,
+  type AttachmentRecord,
   type DashboardSummary,
   type DossierItemStatus,
   type HumanDecisionLog,
@@ -99,6 +101,7 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
 
   const idCounterRef = useRef(100);
   const nextId = () => String(++idCounterRef.current);
+  const sandboxAttachmentsRef = useRef<Map<string, { meta: AttachmentRecord; blob: Blob }>>(new Map());
 
   // Refs so registered sandbox handlers always read latest state
   const stateRef = useRef({ activeAccount, projects, manuscripts, reviewers, outputs });
@@ -374,6 +377,42 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           id,
           result: { sandbox: true, dryRun: true, requiresConfirm: true, proposalStatus: 'PENDING', projectId: args.projectId },
         };
+      },
+      listAttachments: async (entityType: AttachmentEntityType, entityId: string) => {
+        return Array.from(sandboxAttachmentsRef.current.values())
+          .map((x) => x.meta)
+          .filter((a) => a.entityType === entityType && a.entityId === entityId);
+      },
+      uploadAttachment: async (entityType: AttachmentEntityType, entityId: string, file: File) => {
+        const id = `sbx-att-${nextId()}`;
+        const meta: AttachmentRecord = {
+          id,
+          entityType,
+          entityId,
+          originalFilename: file.name,
+          contentType: file.type || 'application/octet-stream',
+          sizeBytes: file.size,
+          storageProvider: 'SANDBOX_RAM',
+          uploadedBy: stateRef.current.activeAccount.username ?? 'sandbox',
+          uploadedAt: new Date().toISOString(),
+        };
+        sandboxAttachmentsRef.current.set(id, { meta, blob: file });
+        return meta;
+      },
+      downloadAttachment: async (attachmentId: string, filename: string) => {
+        const found = sandboxAttachmentsRef.current.get(attachmentId);
+        if (!found) throw new Error('Không tìm thấy tệp trong Sandbox.');
+        const url = URL.createObjectURL(found.blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      },
+      deleteAttachment: async (attachmentId: string) => {
+        sandboxAttachmentsRef.current.delete(attachmentId);
       },
     });
 
@@ -1018,6 +1057,28 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               onAdvanceStage={handleAdvanceProjectStage}
               onRequestRevision={handleRequestProjectRevision}
               onSyncToJournal={handleSyncProjectToJournal}
+              onRejectProject={async (projectId, reason) => {
+                setProjects((prev) =>
+                  prev.map((p) =>
+                    p.id === projectId
+                      ? { ...p, lifecycleStatus: 'REJECTED', lifecycleStatusLabel: 'Từ chối / Không đạt', closureReason: reason, eligibleForJournalSync: false }
+                      : p,
+                  ),
+                );
+                showToast('[Sandbox] Đã từ chối hồ sơ đề tài.');
+                return true;
+              }}
+              onWithdrawProject={async (projectId, reason) => {
+                setProjects((prev) =>
+                  prev.map((p) =>
+                    p.id === projectId
+                      ? { ...p, lifecycleStatus: 'WITHDRAWN', lifecycleStatusLabel: 'Đã rút hồ sơ', closureReason: reason, eligibleForJournalSync: false }
+                      : p,
+                  ),
+                );
+                showToast('[Sandbox] Đã rút hồ sơ đề tài.');
+                return true;
+              }}
               onOpenLinkedManuscript={(msId) => {
                 setSelectedManuscriptId(msId);
                 setActiveNav('journal');
@@ -1039,6 +1100,46 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               onUpdateStep={handleUpdateJournalStep}
               onAssignReviewer={handleAssignReviewer}
               onSyncDoiToProject={handleSyncDoiToProject}
+              onRejectManuscript={async (manuscriptId, reason) => {
+                setManuscripts((prev) =>
+                  prev.map((m) =>
+                    m.id === manuscriptId
+                      ? { ...m, lifecycleStatus: 'REJECTED', lifecycleStatusLabel: 'Từ chối / Không đạt', closureReason: reason }
+                      : m,
+                  ),
+                );
+                showToast('[Sandbox] Đã từ chối đăng bản thảo.');
+                return true;
+              }}
+              onWithdrawManuscript={async (manuscriptId, reason) => {
+                setManuscripts((prev) =>
+                  prev.map((m) =>
+                    m.id === manuscriptId
+                      ? { ...m, lifecycleStatus: 'WITHDRAWN', lifecycleStatusLabel: 'Đã rút hồ sơ', closureReason: reason }
+                      : m,
+                  ),
+                );
+                showToast('[Sandbox] Đã rút bản thảo bài báo.');
+                return true;
+              }}
+              onCreateReviewer={async (payload) => {
+                setReviewers((prev) => [
+                  ...prev,
+                  {
+                    id: nextId(),
+                    name: payload.name,
+                    academicTitle: payload.academicTitle,
+                    affiliation: payload.affiliation,
+                    isInternalTVU: payload.internalTvu,
+                    unit: payload.unit,
+                    narrowSpecialties: payload.narrowSpecialties,
+                    keywords: payload.keywords,
+                    activeReviews: 0,
+                  },
+                ]);
+                showToast(`[Sandbox] Đã thêm chuyên gia "${payload.name}".`);
+                return true;
+              }}
               onConfirmProposal={handleConfirmProposal}
               onRejectProposal={handleRejectProposal}
             />

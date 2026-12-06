@@ -1,7 +1,10 @@
 import type {
   ActiveNavSection,
+  AdminUserRecord,
   AiProposalRecord,
   AiRunRecord,
+  AttachmentEntityType,
+  AttachmentRecord,
   CrossrefVerificationResult,
   DashboardSummary,
   HealthStatus,
@@ -9,6 +12,7 @@ import type {
   JournalManuscript,
   JournalStepIndex,
   McpRpcResponse,
+  RecordLifecycleStatus,
   ResearchOutputRecord,
   ResearchProject,
   ReviewerProfile,
@@ -125,6 +129,9 @@ function mapProject(raw: Record<string, unknown>): ResearchProject {
     publishedDoi: raw.publishedDoi ? String(raw.publishedDoi) : undefined,
     publishedCitation: raw.publishedCitation ? String(raw.publishedCitation) : undefined,
     humanApprovalNote: raw.humanApprovalNote ? String(raw.humanApprovalNote) : undefined,
+    lifecycleStatus: (raw.lifecycleStatus as RecordLifecycleStatus | undefined) ?? 'ACTIVE',
+    lifecycleStatusLabel: raw.lifecycleStatusLabel ? String(raw.lifecycleStatusLabel) : 'Đang xử lý',
+    closureReason: raw.closureReason ? String(raw.closureReason) : undefined,
   };
 }
 
@@ -152,6 +159,9 @@ function mapManuscript(raw: Record<string, unknown>): JournalManuscript {
     volumeIssue: raw.volumeIssue ? String(raw.volumeIssue) : undefined,
     publicationYear: raw.publicationYear != null ? Number(raw.publicationYear) : undefined,
     syncedToProject: Boolean(raw.syncedToProject),
+    lifecycleStatus: (raw.lifecycleStatus as RecordLifecycleStatus | undefined) ?? 'ACTIVE',
+    lifecycleStatusLabel: raw.lifecycleStatusLabel ? String(raw.lifecycleStatusLabel) : 'Đang xử lý',
+    closureReason: raw.closureReason ? String(raw.closureReason) : undefined,
   };
 }
 
@@ -345,6 +355,22 @@ export const apiClient = {
     return mapManuscript(raw);
   },
 
+  async rejectProject(projectId: string, reason: string): Promise<ResearchProject> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/research-projects/${projectId}/reject`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+    return mapProject(raw);
+  },
+
+  async withdrawProject(projectId: string, reason: string): Promise<ResearchProject> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/research-projects/${projectId}/withdraw`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+    return mapProject(raw);
+  },
+
   async listManuscripts(): Promise<JournalManuscript[]> {
     const rows = await apiRequest<Record<string, unknown>[]>('/api/v1/manuscripts');
     return rows.map(mapManuscript);
@@ -429,6 +455,226 @@ export const apiClient = {
     return apiRequest<CrossrefVerificationResult>(
       `/api/v1/manuscripts/verify-doi?doi=${encodeURIComponent(doi)}`,
     );
+  },
+
+  async rejectManuscript(manuscriptId: string, reason: string): Promise<JournalManuscript> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/manuscripts/${manuscriptId}/reject`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+    return mapManuscript(raw);
+  },
+
+  async withdrawManuscript(manuscriptId: string, reason: string): Promise<JournalManuscript> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/manuscripts/${manuscriptId}/withdraw`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+    return mapManuscript(raw);
+  },
+
+  async createReviewer(payload: {
+    name: string;
+    academicTitle: string;
+    affiliation: string;
+    internalTvu: boolean;
+    unit: string;
+    narrowSpecialties: string[];
+    keywords: string[];
+  }): Promise<ReviewerProfile> {
+    const raw = await apiRequest<Record<string, unknown>>('/api/v1/reviewers', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return mapReviewer(raw);
+  },
+
+  async updateReviewer(
+    reviewerId: string,
+    payload: {
+      name: string;
+      academicTitle: string;
+      affiliation: string;
+      internalTvu: boolean;
+      unit: string;
+      narrowSpecialties: string[];
+      keywords: string[];
+    },
+  ): Promise<ReviewerProfile> {
+    const raw = await apiRequest<Record<string, unknown>>(`/api/v1/reviewers/${reviewerId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return mapReviewer(raw);
+  },
+
+  async deleteReviewer(reviewerId: string): Promise<void> {
+    await apiRequest<void>(`/api/v1/reviewers/${reviewerId}`, { method: 'DELETE' });
+  },
+
+  async listAdminUsers(): Promise<AdminUserRecord[]> {
+    const rows = await apiRequest<Record<string, unknown>[]>('/api/v1/admin/users');
+    return rows.map((r) => ({
+      id: String(r.id),
+      username: String(r.username),
+      fullName: String(r.fullName),
+      title: String(r.title ?? ''),
+      unit: String(r.unit ?? ''),
+      lecturerCode: String(r.lecturerCode ?? ''),
+      role: String(r.role) as AdminUserRecord['role'],
+      roleLabel: String(r.roleLabel ?? ''),
+      active: Boolean(r.active),
+      tokenVersion: Number(r.tokenVersion ?? 0),
+      createdAt: r.createdAt ? String(r.createdAt) : undefined,
+    }));
+  },
+
+  async createAdminUser(payload: {
+    username: string;
+    password: string;
+    fullName: string;
+    title?: string;
+    unit: string;
+    lecturerCode?: string;
+    role: AdminUserRecord['role'];
+  }): Promise<AdminUserRecord> {
+    const r = await apiRequest<Record<string, unknown>>('/api/v1/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    return {
+      id: String(r.id),
+      username: String(r.username),
+      fullName: String(r.fullName),
+      title: String(r.title ?? ''),
+      unit: String(r.unit ?? ''),
+      lecturerCode: String(r.lecturerCode ?? ''),
+      role: String(r.role) as AdminUserRecord['role'],
+      roleLabel: String(r.roleLabel ?? ''),
+      active: Boolean(r.active),
+      tokenVersion: Number(r.tokenVersion ?? 0),
+      createdAt: r.createdAt ? String(r.createdAt) : undefined,
+    };
+  },
+
+  async updateAdminUser(
+    userId: string,
+    payload: { fullName?: string; title?: string; unit?: string; role?: AdminUserRecord['role']; active?: boolean },
+  ): Promise<AdminUserRecord> {
+    const r = await apiRequest<Record<string, unknown>>(`/api/v1/admin/users/${userId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+    return {
+      id: String(r.id),
+      username: String(r.username),
+      fullName: String(r.fullName),
+      title: String(r.title ?? ''),
+      unit: String(r.unit ?? ''),
+      lecturerCode: String(r.lecturerCode ?? ''),
+      role: String(r.role) as AdminUserRecord['role'],
+      roleLabel: String(r.roleLabel ?? ''),
+      active: Boolean(r.active),
+      tokenVersion: Number(r.tokenVersion ?? 0),
+      createdAt: r.createdAt ? String(r.createdAt) : undefined,
+    };
+  },
+
+  async resetAdminUserPassword(userId: string, newPassword: string): Promise<AdminUserRecord> {
+    const r = await apiRequest<Record<string, unknown>>(`/api/v1/admin/users/${userId}/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ newPassword }),
+    });
+    return {
+      id: String(r.id),
+      username: String(r.username),
+      fullName: String(r.fullName),
+      title: String(r.title ?? ''),
+      unit: String(r.unit ?? ''),
+      lecturerCode: String(r.lecturerCode ?? ''),
+      role: String(r.role) as AdminUserRecord['role'],
+      roleLabel: String(r.roleLabel ?? ''),
+      active: Boolean(r.active),
+      tokenVersion: Number(r.tokenVersion ?? 0),
+      createdAt: r.createdAt ? String(r.createdAt) : undefined,
+    };
+  },
+
+  async listAttachments(entityType: AttachmentEntityType, entityId: string): Promise<AttachmentRecord[]> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.listAttachments) return sandbox.listAttachments(entityType, entityId);
+    const rows = await apiRequest<Record<string, unknown>[]>(
+      `/api/v1/attachments?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
+    );
+    return rows.map((r) => ({
+      id: String(r.id),
+      entityType: String(r.entityType) as AttachmentEntityType,
+      entityId: String(r.entityId),
+      originalFilename: String(r.originalFilename),
+      contentType: String(r.contentType),
+      sizeBytes: Number(r.sizeBytes ?? 0),
+      storageProvider: String(r.storageProvider ?? 'LOCAL'),
+      uploadedBy: String(r.uploadedBy ?? ''),
+      uploadedAt: r.uploadedAt ? String(r.uploadedAt) : undefined,
+    }));
+  },
+
+  async uploadAttachment(
+    entityType: AttachmentEntityType,
+    entityId: string,
+    file: File,
+  ): Promise<AttachmentRecord> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.uploadAttachment) return sandbox.uploadAttachment(entityType, entityId, file);
+    const form = new FormData();
+    form.append('entityType', entityType);
+    form.append('entityId', entityId);
+    form.append('file', file);
+    const r = await apiRequest<Record<string, unknown>>('/api/v1/attachments', {
+      method: 'POST',
+      body: form,
+    });
+    return {
+      id: String(r.id),
+      entityType: String(r.entityType) as AttachmentEntityType,
+      entityId: String(r.entityId),
+      originalFilename: String(r.originalFilename),
+      contentType: String(r.contentType),
+      sizeBytes: Number(r.sizeBytes ?? 0),
+      storageProvider: String(r.storageProvider ?? 'LOCAL'),
+      uploadedBy: String(r.uploadedBy ?? ''),
+      uploadedAt: r.uploadedAt ? String(r.uploadedAt) : undefined,
+    };
+  },
+
+  async downloadAttachment(attachmentId: string, filename: string): Promise<void> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.downloadAttachment) return sandbox.downloadAttachment(attachmentId, filename);
+    const token = getStoredToken();
+    const path = `/api/v1/attachments/${attachmentId}/download`;
+    const res = await fetch(buildApiUrl(path), {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    handleUnauthorizedResponse(res.status, path);
+    if (!res.ok) {
+      const err = await res.json().catch(() => null);
+      throw new Error(err?.message || `Tải tệp thất bại (HTTP ${res.status}).`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  },
+
+  async deleteAttachment(attachmentId: string): Promise<void> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.deleteAttachment) return sandbox.deleteAttachment(attachmentId);
+    await apiRequest<void>(`/api/v1/attachments/${attachmentId}`, { method: 'DELETE' });
   },
 
   async listOutputs(): Promise<ResearchOutputRecord[]> {

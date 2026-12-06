@@ -43,6 +43,15 @@ tvu:
   ai:
     rate-limit-per-minute: ${TVU_AI_RATE_LIMIT_PER_MIN:15}
     auth-rate-limit-per-minute: ${TVU_AUTH_RATE_LIMIT_PER_MIN:20}
+  storage:
+    mode: ${TVU_STORAGE_MODE:auto}
+    local-dir: ${TVU_STORAGE_LOCAL_DIR:/app/uploads}
+    r2-endpoint: ${TVU_R2_ENDPOINT:}
+    r2-access-key-id: ${TVU_R2_ACCESS_KEY_ID:}
+    r2-secret-access-key: ${TVU_R2_SECRET_ACCESS_KEY:}
+    r2-bucket: ${TVU_R2_BUCKET:akaine}
+    r2-prefix: ${TVU_R2_PREFIX:private/tvu-research/attachments}
+    max-file-size-bytes: ${TVU_STORAGE_MAX_BYTES:10485760}
 
 springdoc:
   api-docs:

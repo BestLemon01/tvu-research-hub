@@ -21,6 +21,10 @@ public final class RoleConstants {
             "hasRole('JOURNAL_MANAGER')";
     public static final String HAS_RESEARCH_OR_EXEC =
             "hasAnyRole('RESEARCH_MANAGER', 'EXECUTIVE_BOARD')";
+    public static final String HAS_JOURNAL_OR_EXEC =
+            "hasAnyRole('JOURNAL_MANAGER', 'EXECUTIVE_BOARD')";
+    public static final String HAS_EXECUTIVE_BOARD =
+            "hasRole('EXECUTIVE_BOARD')";
     public static final String HAS_PI_OR_RESEARCH =
             "hasAnyRole('PI', 'RESEARCH_MANAGER')";
     public static final String HAS_PI_OR_JOURNAL =

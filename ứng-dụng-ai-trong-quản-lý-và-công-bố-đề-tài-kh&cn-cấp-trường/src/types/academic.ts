@@ -26,6 +26,8 @@ export interface DossierChecklistItem {
   note: string;
 }
 
+export type RecordLifecycleStatus = 'ACTIVE' | 'REJECTED' | 'WITHDRAWN';
+
 export interface ResearchProject {
   id: string;
   code: string;
@@ -49,6 +51,9 @@ export interface ResearchProject {
   publishedDoi?: string;
   publishedCitation?: string;
   humanApprovalNote?: string;
+  lifecycleStatus?: RecordLifecycleStatus;
+  lifecycleStatusLabel?: string;
+  closureReason?: string;
 }
 
 export const JOURNAL_12_STEPS = [
@@ -91,6 +96,9 @@ export interface JournalManuscript {
   volumeIssue?: string;
   publicationYear?: number;
   syncedToProject?: boolean;
+  lifecycleStatus?: RecordLifecycleStatus;
+  lifecycleStatusLabel?: string;
+  closureReason?: string;
 }
 
 export interface ReviewerProfile {
@@ -193,6 +201,7 @@ export type ActiveNavSection =
   | 'journal'
   | 'qd287_hemis'
   | 'ai_governance'
+  | 'admin_console'
   | 'user_guide';
 
 export type UserRoleKey =
@@ -215,6 +224,10 @@ export interface RolePermissions {
   canApproveOutputQD287: boolean;
   canExportHemis: boolean;
   canViewGovernance: boolean;
+  canManageUsers?: boolean;
+  canManageReviewers?: boolean;
+  canRejectProject?: boolean;
+  canRejectManuscript?: boolean;
   scopeNote: string;
 }
 
@@ -262,4 +275,32 @@ export interface McpRpcResponse {
   id: string;
   result?: Record<string, unknown>;
   error?: { code: number; message: string };
+}
+
+export interface AdminUserRecord {
+  id: string;
+  username: string;
+  fullName: string;
+  title: string;
+  unit: string;
+  lecturerCode: string;
+  role: 'PI' | 'RESEARCH_MANAGER' | 'JOURNAL_MANAGER' | 'EXECUTIVE_BOARD';
+  roleLabel: string;
+  active: boolean;
+  tokenVersion: number;
+  createdAt?: string;
+}
+
+export type AttachmentEntityType = 'PROJECT' | 'MANUSCRIPT' | 'OUTPUT';
+
+export interface AttachmentRecord {
+  id: string;
+  entityType: AttachmentEntityType;
+  entityId: string;
+  originalFilename: string;
+  contentType: string;
+  sizeBytes: number;
+  storageProvider: string;
+  uploadedBy: string;
+  uploadedAt?: string;
 }
