@@ -53,7 +53,7 @@ const NAV_ITEMS: Array<{
   { id: 'journal', label: 'Tạp chí Khoa học', breadcrumb: 'Trải nghiệm / Quy trình xuất bản & COI' },
   { id: 'qd287_hemis', label: 'Quy đổi giờ NCKH & xuất HEMIS', breadcrumb: 'Trải nghiệm / Quy đổi giờ chuẩn' },
   { id: 'ai_governance', label: 'Trợ lý AI', breadcrumb: 'Trải nghiệm / Đề xuất chờ duyệt & Nhật ký' },
-  { id: 'admin_console', label: 'Quản trị hệ thống', breadcrumb: 'Trải nghiệm / Tài khoản, Phân quyền & Chuyên gia' },
+  { id: 'admin_console', label: 'Quản trị hệ thống', breadcrumb: 'Trải nghiệm / Tài khoản & Phân quyền' },
   { id: 'user_guide', label: 'Hướng dẫn sử dụng', breadcrumb: 'Trải nghiệm / Tài liệu vận hành' },
 ];
 
@@ -1683,7 +1683,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           </div>
         )}
 
-        <main id="workspace-main" className="flex-1 wrap-page py-6 sm:py-8 space-y-6">
+        <main id="workspace-main" className="flex-1 min-w-0 wrap-page py-6 sm:py-8 space-y-6">
           {activeNav === 'dashboard' && (
             <ExecutiveDashboardView
               activeAccount={activeAccount}

@@ -80,7 +80,7 @@ const NAV_ITEMS: Array<{
   {
     id: 'admin_console',
     label: 'Quản trị hệ thống',
-    breadcrumb: 'Quản trị / Tài khoản, Phân quyền & Chuyên gia',
+    breadcrumb: 'Quản trị / Tài khoản & Phân quyền',
   },
   {
     id: 'user_guide',
@@ -930,20 +930,20 @@ export default function App() {
           </div>
         )}
 
-        <main id="workspace-main" className="flex-1 wrap-page py-6 sm:py-8 space-y-6">
+        <main id="workspace-main" className="flex-1 min-w-0 wrap-page py-6 sm:py-8 space-y-6">
           {piActionItems.length > 0 && (
             <div className="callout-ledger callout-ledger--action rounded-[8px] flex flex-wrap items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--ink)] shrink-0">
                 <span className="status-dot status-dot--action" aria-hidden="true" />
                 <span>Việc cần xử lý ({piActionItems.length})</span>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                 {piActionItems.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     onClick={item.onClick}
-                    className="btn-secondary btn-sm"
+                    className="btn-secondary btn-sm max-w-full min-w-0 !whitespace-normal text-left py-1.5 leading-snug break-words"
                   >
                     {item.label}
                   </button>

@@ -23,13 +23,16 @@ import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.Locale;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 @Component
 @RequiredArgsConstructor
 public class AiRateLimitFilter extends OncePerRequestFilter {
 
     private static final int MAX_TRACKED_BUCKETS = 10_000;
+    private static final Pattern IP_LITERAL_PATTERN = Pattern.compile("^[0-9a-fA-F:.]{2,45}$");
 
     private final AiProperties aiProperties;
     private final ObjectMapper objectMapper;
@@ -128,8 +131,81 @@ public class AiRateLimitFilter extends OncePerRequestFilter {
                 return "user:" + auth.getName();
             }
         }
-        // Rely on request.getRemoteAddr() resolved by Spring forward-headers-strategy (never trust raw X-Forwarded-For[0])
-        String remoteAddr = request.getRemoteAddr();
-        return "ip:" + (remoteAddr != null ? remoteAddr : "unknown");
+        String remoteAddr = normalizeIp(request.getRemoteAddr());
+        if (remoteAddr == null) {
+            return "ip:unknown";
+        }
+        if (isTrustedProxyLiteral(remoteAddr)) {
+            String forwarded = extractRightmostUntrustedIp(request.getHeader("X-Forwarded-For"));
+            if (forwarded != null) {
+                return "ip:" + forwarded;
+            }
+            String realIp = normalizeIp(request.getHeader("X-Real-IP"));
+            if (realIp != null && isValidIpLiteral(realIp) && !isTrustedProxyLiteral(realIp)) {
+                return "ip:" + realIp;
+            }
+        }
+        return "ip:" + remoteAddr;
+    }
+
+    private String extractRightmostUntrustedIp(String xff) {
+        if (xff == null || xff.isBlank()) {
+            return null;
+        }
+        String[] parts = xff.split(",");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String candidate = normalizeIp(parts[i]);
+            if (candidate != null && isValidIpLiteral(candidate) && !isTrustedProxyLiteral(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    private String normalizeIp(String raw) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private boolean isValidIpLiteral(String ip) {
+        return IP_LITERAL_PATTERN.matcher(ip).matches();
+    }
+
+    private boolean isTrustedProxyLiteral(String ip) {
+        if (ip == null || ip.isEmpty()) {
+            return false;
+        }
+        String lower = ip.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("::ffff:")) {
+            lower = lower.substring(7);
+        }
+        if (lower.equals("::1") || lower.equals("0:0:0:0:0:0:0:1")) {
+            return true;
+        }
+        if (lower.indexOf(':') >= 0) {
+            return lower.startsWith("fc") || lower.startsWith("fd") || lower.startsWith("fe80:");
+        }
+        String[] octets = lower.split("\\.");
+        if (octets.length != 4) {
+            return false;
+        }
+        try {
+            int o0 = Integer.parseInt(octets[0]);
+            int o1 = Integer.parseInt(octets[1]);
+            int o2 = Integer.parseInt(octets[2]);
+            int o3 = Integer.parseInt(octets[3]);
+            if (o0 < 0 || o0 > 255 || o1 < 0 || o1 > 255 || o2 < 0 || o2 > 255 || o3 < 0 || o3 > 255) {
+                return false;
+            }
+            return o0 == 127
+                    || o0 == 10
+                    || (o0 == 192 && o1 == 168)
+                    || (o0 == 172 && o1 >= 16 && o1 <= 31);
+        } catch (NumberFormatException ex) {
+            return false;
+        }
     }
 }

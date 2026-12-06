@@ -376,4 +376,14 @@ class SecurityAuditRegressionTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.aiModel").isNotEmpty());
     }
+
+    @Test
+    @DisplayName("Should return clean 404 Not Found instead of 500 for unknown API routes")
+    void testUnknownApiRouteReturns404InsteadOf500() throws Exception {
+        String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        mockMvc.perform(get("/api/v1/ai/proposals")
+                        .header("Authorization", "Bearer " + piToken))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+    }
 }

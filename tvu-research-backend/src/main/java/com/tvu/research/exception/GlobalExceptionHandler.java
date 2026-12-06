@@ -24,6 +24,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
+import org.springframework.web.servlet.NoHandlerFoundException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -110,6 +112,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleConflict(Exception ex, HttpServletRequest request) {
         log.warn("Concurrency or data conflict on {}: {}", request.getRequestURI(), ex.getMessage());
         return respond(HttpStatus.CONFLICT, "Dữ liệu đang được xử lý đồng thời hoặc bị trùng lặp. Vui lòng tải lại và thử lại.", request, null);
+    }
+
+    @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
+    public ResponseEntity<ApiResponse<Void>> handleNotFound(Exception ex, HttpServletRequest request) {
+        return respond(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn yêu cầu.", request, null);
     }
 
     @ExceptionHandler(Exception.class)

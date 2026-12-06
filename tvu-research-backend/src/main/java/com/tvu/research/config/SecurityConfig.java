@@ -2,6 +2,7 @@ package com.tvu.research.config;
 
 import com.tvu.research.repository.UserRepository;
 import com.tvu.research.security.*;
+import jakarta.servlet.DispatcherType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -63,6 +64,7 @@ public class SecurityConfig {
                         .accessDeniedHandler(accessDeniedHandler)
                 )
                 .authorizeHttpRequests(auth -> {
+                        auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll();
                         auth.requestMatchers(
                                 "/api/v1/health",
                                 "/api/v1/auth/login",

@@ -93,6 +93,37 @@ class CrossrefAndRateLimitUnitTest {
     }
 
     @Test
+    @DisplayName("Should isolate per-client-IP buckets behind trusted internal proxy and ignore client-prepended spoofed XFF")
+    void testRateLimitIsolatesTrustedProxyClientIpsAndIgnoresPrependedSpoof() throws Exception {
+        AiProperties props = new AiProperties();
+        AiRateLimitFilter filter = new AiRateLimitFilter(props, new ObjectMapper().findAndRegisterModules());
+        ReflectionTestUtils.setField(filter, "authRateLimitPerMinute", 2);
+
+        // Client A behind trusted Docker proxy 172.18.0.2 tries to spoof leftmost XFF entry
+        for (int i = 1; i <= 3; i++) {
+            MockHttpServletRequest req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+            req.setRemoteAddr("172.18.0.2");
+            req.addHeader("X-Forwarded-For", "1.1.1." + i + ", 113.161.10.1");
+            MockHttpServletResponse res = new MockHttpServletResponse();
+            filter.doFilter(req, res, new MockFilterChain());
+
+            if (i <= 2) {
+                assertEquals(200, res.getStatus());
+            } else {
+                assertEquals(429, res.getStatus(), "3rd request from rightmost untrusted IP 113.161.10.1 must hit 429");
+            }
+        }
+
+        // Distinct IPv6 client B through same trusted proxy must get its own independent bucket
+        MockHttpServletRequest ipv6Req = new MockHttpServletRequest("POST", "/api/v1/auth/login");
+        ipv6Req.setRemoteAddr("172.18.0.2");
+        ipv6Req.addHeader("X-Forwarded-For", "2402:800:61c5::1");
+        MockHttpServletResponse ipv6Res = new MockHttpServletResponse();
+        filter.doFilter(ipv6Req, ipv6Res, new MockFilterChain());
+        assertEquals(200, ipv6Res.getStatus(), "Independent IPv6 client behind trusted proxy must not share bucket");
+    }
+
+    @Test
     @DisplayName("Should preserve TECHNICAL_INITIATIVE label on Sheet NV, tolerate nulls, and neutralize spaced/newline formulas")
     void testCsvExportUtilHardening() {
         CsvExportUtil.HemisCsvRow row = new CsvExportUtil.HemisCsvRow(
