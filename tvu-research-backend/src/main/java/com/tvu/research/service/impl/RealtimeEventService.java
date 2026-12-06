@@ -37,10 +37,7 @@ public class RealtimeEventService {
             remove.run();
             safeComplete(emitter);
         });
-        emitter.onError(ex -> {
-            remove.run();
-            safeComplete(emitter);
-        });
+        emitter.onError(ex -> remove.run());
 
         boolean sent = subscriber.sendEvent("connected", Map.of(
                 "type", "CONNECTED",
@@ -49,7 +46,6 @@ public class RealtimeEventService {
         ));
         if (!sent) {
             remove.run();
-            safeComplete(emitter);
         }
         return emitter;
     }
@@ -92,7 +88,6 @@ public class RealtimeEventService {
             Map<String, Object> payload = subscriber.role == UserRole.PI ? piPayload : staffPayload;
             if (!subscriber.sendEvent("data_changed", payload)) {
                 subscribers.remove(subscriber);
-                safeComplete(subscriber.emitter);
             }
         }
     }
@@ -105,7 +100,6 @@ public class RealtimeEventService {
         for (Subscriber subscriber : subscribers) {
             if (!subscriber.sendKeepalive()) {
                 subscribers.remove(subscriber);
-                safeComplete(subscriber.emitter);
             }
         }
     }
