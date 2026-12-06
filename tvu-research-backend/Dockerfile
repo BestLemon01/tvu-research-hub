@@ -17,7 +17,7 @@ WORKDIR /app
 RUN addgroup -S tvu && adduser -S tvu -G tvu
 
 COPY --from=builder /workspace/build/libs/tvu-research-backend-*.jar /app/app.jar
-RUN chown -R tvu:tvu /app
+RUN mkdir -p /app/uploads && chown -R tvu:tvu /app
 
 USER tvu
 

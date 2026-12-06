@@ -22,7 +22,7 @@ export function AttachmentListPanel({
   entityId,
   canUpload,
   canDelete,
-  title = 'Tệp minh chứng gốc (PDF / DOCX / Ảnh ký dấu đỏ · Lưu trữ R2)',
+  title = 'Tệp minh chứng gốc (PDF / DOCX / Ảnh ký dấu đỏ · Lưu trữ máy chủ)',
 }: AttachmentListPanelProps) {
   const [items, setItems] = useState<AttachmentRecord[]>([]);
   const [loading, setLoading] = useState(false);
