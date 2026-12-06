@@ -155,8 +155,8 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
               <p className="text-[14px] text-[var(--muted)] mb-3">
                 Cổng nghiệp vụ nghiên cứu &amp; xuất bản nội bộ
               </p>
-              <h1 className="font-editorial text-[34px] sm:text-[42px] text-[var(--ink)]">
-                Quản lý đề tài KH&amp;CN và công bố học thuật cấp trường.
+              <h1 className="font-editorial text-[24px] sm:text-[30px] leading-[1.25] text-[var(--ink)]">
+                QUẢN LÝ VÀ CÔNG BỐ ĐỀ TÀI KHOA HỌC, CÔNG NGHỆ CẤP TRƯỜNG TẠI TRƯỜNG ĐẠI HỌC TRƯNG VƯƠNG
               </h1>
               <p className="mt-3 text-[16px] leading-[1.55] text-[var(--ink)]">
                 Theo dõi 07 giai đoạn QĐ 402, phản biện kín 12 bước Tạp chí Khoa học và thẩm định

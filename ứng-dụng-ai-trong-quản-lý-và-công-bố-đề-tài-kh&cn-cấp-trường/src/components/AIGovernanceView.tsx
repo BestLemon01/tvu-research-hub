@@ -182,10 +182,10 @@ export function AIGovernanceView({
       <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
         <div>
           <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
-            Đề xuất AI &amp; Nhật ký thẩm định
+            Trợ lý AI
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1">
-            Mọi đề xuất AI chỉ có hiệu lực sau khi cán bộ xem nội dung và phê duyệt.
+            Mọi đề xuất AI chỉ có hiệu lực sau khi được kiểm tra và phê duyệt bởi người có thẩm quyền
           </p>
         </div>
         <button
@@ -193,7 +193,7 @@ export function AIGovernanceView({
           onClick={() => setShowMcpTools((v) => !v)}
           className="btn-secondary shrink-0"
         >
-          <span>{showMcpTools ? 'Ẩn công cụ MCP' : 'Công cụ kiểm tra MCP'}</span>
+          <span>{showMcpTools ? 'Ẩn kiểm tra kết nối AI' : 'Kiểm tra kết nối AI'}</span>
         </button>
       </div>
 
@@ -236,7 +236,7 @@ export function AIGovernanceView({
       <section className="ledger-sheet overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-editorial text-[21px] text-[var(--ink)]">
-            Hàng đợi đề xuất AI ({filteredProposals.length})
+            Đề xuất chờ duyệt ({filteredProposals.length})
           </h2>
           <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
             Chờ duyệt: {pendingCount}
@@ -394,7 +394,7 @@ export function AIGovernanceView({
         <section className="xl:col-span-7 ledger-sheet overflow-hidden">
           <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55">
             <h2 className="font-editorial text-[21px] text-[var(--ink)]">
-              Lịch sử lượt chạy AI ({aiRuns.length})
+              Nhật ký vận hành AI ({aiRuns.length})
             </h2>
           </div>
           <div className="overflow-x-auto">
@@ -413,7 +413,7 @@ export function AIGovernanceView({
                 {aiRuns.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-[var(--muted)]">
-                      Chưa có lượt chạy AI nào.
+                      Chưa có lịch sử xử lý AI nào
                     </td>
                   </tr>
                 ) : (

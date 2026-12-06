@@ -533,7 +533,7 @@ export function QD402ModuleView({
             Đề tài KH&amp;CN cấp trường
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1">
-            Quản lý hồ sơ thuyết minh, gia hạn và nghiệm thu 07 giai đoạn theo QĐ 402.
+            Quản lý vòng đời đề tài theo 7 giai đoạn từ thuyết minh đến nghiệm thu
           </p>
         </div>
 

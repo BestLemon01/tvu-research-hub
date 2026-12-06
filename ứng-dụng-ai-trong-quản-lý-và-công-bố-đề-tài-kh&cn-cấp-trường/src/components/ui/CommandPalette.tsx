@@ -29,10 +29,10 @@ interface PaletteItem {
 
 const NAV_LABELS: Record<ActiveNavSection, string> = {
   dashboard: 'Điều hành & Cảnh báo',
-  qd402: 'Đề tài KH&CN (QĐ 402)',
-  journal: 'Tòa soạn Tạp chí (12 bước)',
-  qd287_hemis: 'Quy đổi QĐ 287 & HEMIS',
-  ai_governance: 'Đề xuất AI & Nhật ký thẩm định',
+  qd402: 'Đề tài KH&CN',
+  journal: 'Tạp chí Khoa học',
+  qd287_hemis: 'Quy đổi giờ NCKH & xuất HEMIS',
+  ai_governance: 'Trợ lý AI',
   admin_console: 'Quản trị hệ thống',
   user_guide: 'Hướng dẫn sử dụng',
 };

@@ -44,7 +44,7 @@ interface QD287HemisViewProps {
 }
 
 const CATEGORIES = Object.keys(QD287_BASE_HOURS) as ProductCategoryQD287[];
-const ANNUAL_QUOTA_HOURS = 300;
+const ANNUAL_QUOTA_HOURS = 120;
 
 export function QD287HemisView({
   activeAccount,
@@ -336,11 +336,10 @@ export function QD287HemisView({
       <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
         <div className="max-w-2xl">
           <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
-            Quy đổi giờ chuẩn QĐ 287 &amp; HEMIS
+            Quy đổi giờ NCKH &amp; xuất HEMIS
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1">
-            Tính giờ nghiên cứu khoa học theo công thức 1/3 ưu tiên + 2/3 chia đều và xuất bảng kê
-            chuẩn Bộ GD&amp;ĐT.
+            Tự động quy đổi giờ nghiên cứu khoa học và xuất dữ liệu báo cáo theo chuẩn HEMIS
           </p>
         </div>
 
@@ -732,7 +731,9 @@ export function QD287HemisView({
                 <th className="py-3 px-3 font-medium text-right">SP đã duyệt</th>
                 <th className="py-3 px-3 font-medium text-right">Giờ chờ duyệt</th>
                 <th className="py-3 px-4 font-medium text-right">Giờ chính thức</th>
-                <th className="py-3 px-4 font-medium w-48">Đạt định mức (300h)</th>
+                <th className="py-3 px-4 font-medium w-48">
+                  Đạt định mức ({ANNUAL_QUOTA_HOURS}h)
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--line)] text-[14px]">

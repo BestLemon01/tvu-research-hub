@@ -32,7 +32,7 @@ const ROLE_MATRIX_ROWS: Array<RoleMatrixRowExport & { roleKey: UserRoleKey }> = 
     scope: 'Giảng viên / Nghiên cứu viên các Khoa, Viện',
     qd402: 'Đăng ký, chỉnh sửa thuyết minh, xin gia hạn & tự rà soát AI (chỉ hồ sơ cá nhân)',
     journal: 'Nộp bài, nhận ý kiến phản biện ẩn danh & gửi giải trình chỉnh sửa ở Bước 8',
-    qd287: 'Kê khai, sửa/xóa sản phẩm chưa thẩm định & theo dõi định mức 300h/năm',
+    qd287: 'Kê khai, sửa/xóa sản phẩm chưa thẩm định & theo dõi định mức 120h/năm',
     exec: 'Không truy cập',
   },
   {
@@ -47,7 +47,7 @@ const ROLE_MATRIX_ROWS: Array<RoleMatrixRowExport & { roleKey: UserRoleKey }> = 
   {
     roleKey: 'journal_manager',
     roleLabel: 'Quản lý Tạp chí',
-    scope: 'Tòa soạn Tạp chí Khoa học ĐHTV',
+    scope: 'Xuất bản Tạp chí ĐHTV',
     qd402: 'Xem tiến độ đề tài liên kết',
     journal: 'Điều phối 12 bước, kiểm tra COI, quản lý Danh mục chuyên gia, tổng hợp phản biện & Chiều 2',
     qd287: 'Xem dữ liệu sau khi đồng bộ DOI',
@@ -84,7 +84,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
           'Thẩm định 07 thành phần QĐ 402 (cập nhật trạng thái và ghi chú minh chứng trực tiếp), phê duyệt/từ chối gia hạn, ghi nhận xếp loại Hội đồng Nghiệm thu, kích hoạt Liên thông Chiều 1 và thẩm định giờ NCKH QĐ 287.',
       },
       {
-        stepTitle: 'Quản lý Tạp chí (Tòa soạn Tạp chí Khoa học)',
+        stepTitle: 'Quản lý Tạp chí (Xuất bản Tạp chí)',
         detail:
           'Quản lý riêng Hàng đợi Bản thảo và Danh mục Chuyên gia, ghi nhận tỷ lệ trùng lặp Bước 3, mời hoặc gỡ phản biện có kiểm tra COI, lập phiếu tổng hợp phản biện ẩn danh theo vòng (R1/R2) và cấp DOI Chiều 2.',
       },
@@ -129,7 +129,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'journal-guide',
     category: 'JOURNAL',
     number: '03',
-    title: 'Phân hệ 2: Tòa soạn Tạp chí Khoa học (12 bước xuất bản)',
+    title: 'Phân hệ 2: Xuất bản Tạp chí (12 bước xuất bản)',
     summary:
       'Tách biệt Hàng đợi Bản thảo với Danh mục Chuyên gia, bảo mật phản biện kín hai chiều theo từng vòng R1/R2.',
     targetNav: 'journal',
@@ -180,12 +180,12 @@ const GUIDE_SECTIONS: GuideSection[] = [
     number: '05',
     title: 'Quy đổi giờ NCKH (QĐ 287) & xuất dữ liệu HEMIS',
     summary:
-      'Tính giờ tự động theo công thức QĐ 287 (1/3 ưu tiên + 2/3 chia đều), theo dõi định mức 300 giờ/năm và xuất CSV chỉ gồm các dòng đã thẩm định.',
+      'Tính giờ tự động theo công thức QĐ 287 (1/3 ưu tiên + 2/3 chia đều), theo dõi định mức 120 giờ/năm và xuất CSV chỉ gồm các dòng đã thẩm định.',
     targetNav: 'qd287_hemis',
-    targetLabel: 'Mở Quy đổi QĐ 287 & HEMIS',
+    targetLabel: 'Mở Quy đổi giờ NCKH & xuất HEMIS',
     steps: [
       {
-        stepTitle: 'Bước 1 — Kê khai, chỉnh sửa và theo dõi định mức 300 giờ/năm',
+        stepTitle: 'Bước 1 — Kê khai, chỉnh sửa và theo dõi định mức 120 giờ/năm',
         detail:
           'Nhấn "Kê khai sản phẩm" để mở bảng trượt nhập thông tin và xem trước giờ quy đổi. Giảng viên có thể chỉnh sửa hoặc xóa các sản phẩm chưa được thẩm định. Bảng tổng hợp chỉ cộng giờ các sản phẩm ở trạng thái Đã thẩm định.',
       },
@@ -209,7 +209,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
     summary:
       'AI chỉ đóng vai trò trợ lý dự thảo — mọi quyết định chuyên môn đều do con người phê duyệt và lưu lịch sử truy vết.',
     targetNav: 'ai_governance',
-    targetLabel: 'Mở Đề xuất AI & Nhật ký',
+    targetLabel: 'Mở Trợ lý AI',
     steps: [
       {
         stepTitle: '03 nguyên tắc an toàn AI cốt lõi',
@@ -227,12 +227,12 @@ const GUIDE_SECTIONS: GuideSection[] = [
 
 const CATEGORY_TABS: Array<{ id: GuideCategory; label: string }> = [
   { id: 'ALL', label: 'Tất cả chuyên mục' },
-  { id: 'ROLES', label: '04 Vai trò & Phím tắt' },
-  { id: 'QD402', label: 'Đề tài QĐ 402' },
-  { id: 'JOURNAL', label: 'Tạp chí 12 bước' },
-  { id: 'SYNC', label: 'Liên thông 2 chiều' },
-  { id: 'QD287', label: 'QĐ 287 & HEMIS' },
-  { id: 'SAFETY', label: 'An toàn AI & Bảo mật' },
+  { id: 'ROLES', label: 'Vai trò & phím tắt' },
+  { id: 'QD402', label: 'Đề tài KH&CN' },
+  { id: 'JOURNAL', label: 'Xuất bản Tạp chí' },
+  { id: 'SYNC', label: 'Liên thông hai chiều' },
+  { id: 'QD287', label: 'Giờ NCKH & HEMIS' },
+  { id: 'SAFETY', label: 'An toàn & Bảo mật AI' },
 ];
 
 export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps) {
@@ -275,8 +275,8 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
       {/* Header — ONE primary button */}
       <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
         <div className="max-w-3xl">
-          <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
-            Hướng dẫn vận hành hệ thống
+          <h1 className="font-editorial text-[24px] sm:text-[28px] leading-snug text-[var(--ink)]">
+            Hướng dẫn thao tác quản lý đề tài, biên tập tạp chí, liên thông dữ liệu hai chiều và quy đổi giờ NCKH
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1 leading-relaxed">
             Quy trình quản lý đề tài KH&amp;CN (QĐ 402), Tòa soạn Tạp chí 12 bước, liên thông dữ
@@ -405,7 +405,7 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
           {
             nav: 'qd287_hemis' as const,
             title: 'QĐ 287 & HEMIS',
-            desc: 'Quy đổi giờ chuẩn định mức 300h/năm và xuất CSV Sheet NV/BBKH.',
+            desc: 'Quy đổi giờ chuẩn định mức 120h/năm và xuất CSV Sheet NV/BBKH.',
             allowed: activeAccount.allowedNavs.includes('qd287_hemis'),
           },
           {

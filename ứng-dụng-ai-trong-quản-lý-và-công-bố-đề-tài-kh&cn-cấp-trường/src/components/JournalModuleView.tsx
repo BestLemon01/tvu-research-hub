@@ -550,10 +550,10 @@ export function JournalModuleView({
       <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
         <div className="max-w-2xl">
           <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
-            Tòa soạn Tạp chí Khoa học
+            Xuất bản Tạp chí
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1">
-            Điều phối xuất bản 12 bước, kiểm soát xung đột lợi ích và phản biện kín hai chiều.
+            Quản lý quy trình xuất bản 12 bước, phản biện kín hai chiều và kiểm soát xung đột lợi ích
           </p>
         </div>
 

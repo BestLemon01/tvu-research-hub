@@ -49,10 +49,10 @@ const NAV_ITEMS: Array<{
   breadcrumb: string;
 }> = [
   { id: 'dashboard', label: 'Điều hành & Cảnh báo', breadcrumb: 'Trải nghiệm / Tổng quan KH&CN' },
-  { id: 'qd402', label: 'Đề tài KH&CN (QĐ 402)', breadcrumb: 'Trải nghiệm / Vòng đời 07 giai đoạn' },
-  { id: 'journal', label: 'Tòa soạn Tạp chí (12 bước)', breadcrumb: 'Trải nghiệm / Quy trình xuất bản & COI' },
-  { id: 'qd287_hemis', label: 'Quy đổi QĐ 287 & HEMIS', breadcrumb: 'Trải nghiệm / Quy đổi giờ chuẩn' },
-  { id: 'ai_governance', label: 'Đề xuất AI & Nhật ký', breadcrumb: 'Trải nghiệm / Đề xuất chờ duyệt & Nhật ký' },
+  { id: 'qd402', label: 'Đề tài KH&CN', breadcrumb: 'Trải nghiệm / Vòng đời 07 giai đoạn' },
+  { id: 'journal', label: 'Tạp chí Khoa học', breadcrumb: 'Trải nghiệm / Quy trình xuất bản & COI' },
+  { id: 'qd287_hemis', label: 'Quy đổi giờ NCKH & xuất HEMIS', breadcrumb: 'Trải nghiệm / Quy đổi giờ chuẩn' },
+  { id: 'ai_governance', label: 'Trợ lý AI', breadcrumb: 'Trải nghiệm / Đề xuất chờ duyệt & Nhật ký' },
   { id: 'admin_console', label: 'Quản trị hệ thống', breadcrumb: 'Trải nghiệm / Tài khoản, Phân quyền & Chuyên gia' },
   { id: 'user_guide', label: 'Hướng dẫn sử dụng', breadcrumb: 'Trải nghiệm / Tài liệu vận hành' },
 ];
@@ -1516,7 +1516,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[244px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[292px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
           mobileMenuOpen ? 'flex translate-x-0' : 'hidden -translate-x-full'
         }`}
       >
@@ -1537,7 +1537,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
             </svg>
             <div className="truncate text-[14px]">
               <span className="font-medium text-[var(--ink)]">TVU</span>
-              <span className="font-mono text-[13px] text-[var(--muted)]"> · Thử nghiệm</span>
+              <span className="font-mono text-[13px] text-[var(--muted)]"> · KH&amp;CN AI</span>
             </div>
           </div>
 
@@ -1563,7 +1563,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                   setActiveNav(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`relative w-full min-h-[40px] flex items-center px-3.5 rounded-[6px] text-[14px] text-left cursor-pointer ${
+                className={`relative w-full min-h-[40px] flex items-center px-3.5 rounded-[6px] text-[12.5px] uppercase tracking-[0.015em] text-left cursor-pointer ${
                   active
                     ? 'bg-white border border-[var(--line)] text-[var(--ink)] font-medium before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-[var(--action)]'
                     : 'border border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[#EAE8E1]/60'

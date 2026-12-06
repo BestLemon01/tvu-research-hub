@@ -59,22 +59,22 @@ const NAV_ITEMS: Array<{
   },
   {
     id: 'qd402',
-    label: 'Đề tài KH&CN (QĐ 402)',
+    label: 'Đề tài KH&CN',
     breadcrumb: 'Phân hệ 1 / Vòng đời 07 giai đoạn',
   },
   {
     id: 'journal',
-    label: 'Tòa soạn Tạp chí (12 bước)',
+    label: 'Tạp chí Khoa học',
     breadcrumb: 'Phân hệ 2 / Quy trình xuất bản & COI',
   },
   {
     id: 'qd287_hemis',
-    label: 'Quy đổi QĐ 287 & HEMIS',
+    label: 'Quy đổi giờ NCKH & xuất HEMIS',
     breadcrumb: 'Thẩm định NCKH / Quy đổi giờ chuẩn',
   },
   {
     id: 'ai_governance',
-    label: 'Đề xuất AI & Nhật ký',
+    label: 'Trợ lý AI',
     breadcrumb: 'Quản trị AI / Đề xuất chờ duyệt & Nhật ký thẩm định',
   },
   {
@@ -772,7 +772,7 @@ export default function App() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-[244px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[292px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
           mobileMenuOpen ? 'flex translate-x-0' : 'hidden -translate-x-full'
         }`}
       >
@@ -819,7 +819,7 @@ export default function App() {
                   setActiveNav(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`relative w-full min-h-[40px] flex items-center justify-between gap-2 px-3.5 rounded-[6px] text-[14px] text-left cursor-pointer ${
+                className={`relative w-full min-h-[40px] flex items-center justify-between gap-2 px-3.5 rounded-[6px] text-[12.5px] uppercase tracking-[0.015em] text-left cursor-pointer ${
                   active
                     ? 'bg-white border border-[var(--line)] text-[var(--ink)] font-medium before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-[var(--action)]'
                     : 'border border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[#EAE8E1]/60'
