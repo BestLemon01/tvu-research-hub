@@ -591,7 +591,7 @@ export function JournalModuleView({
             onClick={() => setViewMode('manuscripts')}
             className={`tab-underline ${viewMode === 'manuscripts' ? 'tab-underline--active' : ''}`}
           >
-            <span>Hàng đợi bản thảo</span>
+            <span>Danh sách bản thảo</span>
             <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
               {manuscripts.length}
             </span>

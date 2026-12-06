@@ -185,10 +185,10 @@ export async function exportUserGuideToDocx(params: {
           tableHeader: true,
           children: [
             makeTableCell('Vai trò nghiệp vụ', { isHeader: true }),
-            makeTableCell('Đề tài QĐ 402', { isHeader: true }),
-            makeTableCell('Tạp chí 12 bước', { isHeader: true }),
-            makeTableCell('QĐ 287 & HEMIS', { isHeader: true }),
-            makeTableCell('Điều hành BGH', { isHeader: true }),
+            makeTableCell('Đề tài KH&CN', { isHeader: true }),
+            makeTableCell('Xuất bản Tạp chí', { isHeader: true }),
+            makeTableCell('Quy đổi giờ & HEMIS', { isHeader: true }),
+            makeTableCell('Điều hành & Cảnh báo', { isHeader: true }),
           ],
         }),
         ...roleMatrix.map(

@@ -279,9 +279,9 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
             Hướng dẫn thao tác quản lý đề tài, biên tập tạp chí, liên thông dữ liệu hai chiều và quy đổi giờ NCKH
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1 leading-relaxed">
-            Quy trình quản lý đề tài KH&amp;CN (QĐ 402), Tòa soạn Tạp chí 12 bước, liên thông dữ
-            liệu 2 chiều, quy đổi giờ NCKH (QĐ 287) và xuất dữ liệu HEMIS tại Trường Đại học Trưng
-            Vương.
+            Quy trình quản lý đề tài KH&amp;CN (theo QĐ 402/QĐ-ĐHTV), xuất bản tạp chí 12 bước, liên
+            thông dữ liệu hai chiều, quy đổi giờ NCKH (theo QĐ 287/QĐ-ĐHTV) và xuất dữ liệu HEMIS
+            tại Trường Đại học Trưng Vương
           </p>
         </div>
 
@@ -331,7 +331,7 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
       <section className="ledger-sheet overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-editorial text-[21px] text-[var(--ink)]">
-            Ma trận phân quyền 04 vai trò nghiệp vụ
+            Ma trận phân quyền 4 vai trò nghiệp vụ
           </h2>
           <span className="text-[13px] text-[var(--muted)]">
             Vai trò hiện tại:{' '}
@@ -344,10 +344,10 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
             <thead>
               <tr className="border-b border-[var(--line)] text-[13px] font-medium text-[var(--muted)]">
                 <th className="py-3 px-4 font-medium">Vai trò nghiệp vụ</th>
-                <th className="py-3 px-3 font-medium">Đề tài QĐ 402</th>
-                <th className="py-3 px-3 font-medium">Tạp chí 12 bước</th>
-                <th className="py-3 px-3 font-medium">QĐ 287 &amp; HEMIS</th>
-                <th className="py-3 px-3 font-medium">Điều hành BGH</th>
+                <th className="py-3 px-3 font-medium">Đề tài KH&amp;CN</th>
+                <th className="py-3 px-3 font-medium">Xuất bản Tạp chí</th>
+                <th className="py-3 px-3 font-medium">Quy đổi giờ &amp; HEMIS</th>
+                <th className="py-3 px-3 font-medium">Điều hành &amp; Cảnh báo</th>
                 <th className="py-3 px-4 font-medium text-right">Trạng thái</th>
               </tr>
             </thead>
@@ -404,13 +404,13 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
           },
           {
             nav: 'qd287_hemis' as const,
-            title: 'QĐ 287 & HEMIS',
+            title: 'Quy đổi giờ & HEMIS',
             desc: 'Quy đổi giờ chuẩn định mức 120h/năm và xuất CSV Sheet NV/BBKH.',
             allowed: activeAccount.allowedNavs.includes('qd287_hemis'),
           },
           {
             nav: 'dashboard' as const,
-            title: 'Điều hành BGH',
+            title: 'Điều hành & Cảnh báo',
             desc: 'Theo dõi rủi ro quá hạn, duyệt gia hạn và tổng hợp AI Prompt 2.4.',
             allowed: activeAccount.allowedNavs.includes('dashboard'),
           },

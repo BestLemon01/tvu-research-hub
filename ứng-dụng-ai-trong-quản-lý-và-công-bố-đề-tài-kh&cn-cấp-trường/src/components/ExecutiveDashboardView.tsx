@@ -141,7 +141,7 @@ export function ExecutiveDashboardView({
             Điều hành &amp; Cảnh báo tiến độ
           </h1>
           <p className="text-[15px] text-[var(--muted)] mt-1">
-            Số liệu trực tiếp từ đề tài QĐ 402, Tòa soạn Tạp chí 12 bước và bảng giờ chuẩn QĐ 287.
+            Số liệu tổng hợp trực tiếp từ quản lý đề tài, xuất bản tạp chí và quy đổi giờ NCKH
           </p>
         </div>
 
