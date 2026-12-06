@@ -4,10 +4,12 @@ import com.tvu.research.dto.ApiResponse;
 import com.tvu.research.dto.request.AssignReviewerRequest;
 import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateManuscriptRequest;
+import com.tvu.research.dto.request.ManuscriptReviewSynthesisRequest;
 import com.tvu.research.dto.request.PublishDoiRequest;
 import com.tvu.research.dto.request.UpdateManuscriptRequest;
 import com.tvu.research.dto.request.UpdateManuscriptStepRequest;
 import com.tvu.research.dto.request.UpsertReviewerRequest;
+import com.tvu.research.dto.response.AuditLogResponse;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ReviewerResponse;
 import com.tvu.research.security.RoleConstants;
@@ -85,6 +87,33 @@ public class JournalManuscriptController {
             @Valid @RequestBody AssignReviewerRequest request
     ) {
         return ResponseEntity.ok(ApiResponse.ok("Đã phân công chuyên gia phản biện", journalService.assignReviewer(id, request)));
+    }
+
+    @Operation(summary = "Unassign a peer reviewer from a manuscript before Step 10 (Journal Manager only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @DeleteMapping("/manuscripts/{id}/reviewers/{reviewerId}")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> unassignReviewer(
+            @PathVariable Long id,
+            @PathVariable Long reviewerId
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã gỡ phân công chuyên gia phản biện", journalService.unassignReviewer(id, reviewerId)));
+    }
+
+    @Operation(summary = "Record blinded peer-review synthesis & round recommendation (Journal Manager only)")
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_MANAGER)
+    @PostMapping("/manuscripts/{id}/review-synthesis")
+    public ResponseEntity<ApiResponse<JournalManuscriptResponse>> saveReviewSynthesis(
+            @PathVariable Long id,
+            @Valid @RequestBody ManuscriptReviewSynthesisRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã lưu tổng hợp ý kiến phản biện ẩn danh", journalService.saveReviewSynthesis(id, request)));
+    }
+
+    @Operation(summary = "Get per-manuscript timeline (double-blind redacted & IDOR protected for PI)")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @GetMapping("/manuscripts/{id}/timeline")
+    public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getManuscriptTimeline(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(journalService.getTimeline(id)));
     }
 
     @Operation(summary = "Two-way sync Chiều 2: publish DOI at step 12, update linked project, and stage QĐ 287/HEMIS output")

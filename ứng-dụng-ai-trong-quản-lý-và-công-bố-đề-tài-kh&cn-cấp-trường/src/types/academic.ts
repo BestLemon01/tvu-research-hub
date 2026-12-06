@@ -54,6 +54,12 @@ export interface ResearchProject {
   lifecycleStatus?: RecordLifecycleStatus;
   lifecycleStatusLabel?: string;
   closureReason?: string;
+  extensionRequestedDate?: string;
+  extensionReason?: string;
+  extensionStatus?: 'NONE' | 'PENDING' | 'APPROVED' | 'REJECTED';
+  extensionCount?: number;
+  acceptanceGrade?: string;
+  councilDecisionCode?: string;
 }
 
 export const JOURNAL_12_STEPS = [
@@ -99,6 +105,10 @@ export interface JournalManuscript {
   lifecycleStatus?: RecordLifecycleStatus;
   lifecycleStatusLabel?: string;
   closureReason?: string;
+  reviewRound?: number;
+  reviewRecommendation?: 'ACCEPT' | 'MINOR_REVISION' | 'MAJOR_REVISION' | 'REJECT' | string;
+  blindedReviewSummary?: string;
+  authorRevisionResponse?: string;
 }
 
 export interface ReviewerProfile {
@@ -125,6 +135,7 @@ export interface ResearchOutputRecord {
   id: string;
   lecturerName: string;
   lecturerCode: string;
+  ownerUsername?: string;
   unit: string;
   title: string;
   category: ProductCategoryQD287;
@@ -136,7 +147,8 @@ export interface ResearchOutputRecord {
   evidenceCode: string;
   hemisSheet: 'NV' | 'BBKH';
   sourceOrigin: 'Nhập trực tiếp' | 'Liên thông Tạp chí (Chiều 2)' | 'Đề tài QĐ 402';
-  status: 'Đã thẩm định' | 'Chờ thẩm định';
+  status: 'Đã thẩm định' | 'Chờ thẩm định' | 'Yêu cầu bổ sung';
+  reviewNote?: string;
 }
 
 export interface HumanDecisionLog {

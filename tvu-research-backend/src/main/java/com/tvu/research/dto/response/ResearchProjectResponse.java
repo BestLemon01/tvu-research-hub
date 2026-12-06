@@ -44,6 +44,12 @@ public class ResearchProjectResponse {
     private final String lifecycleStatus;
     private final String lifecycleStatusLabel;
     private final String closureReason;
+    private final String extensionRequestedDate;
+    private final String extensionReason;
+    private final String extensionStatus;
+    private final int extensionCount;
+    private final String acceptanceGrade;
+    private final String councilDecisionCode;
 
     @Getter
     @Builder
@@ -94,6 +100,12 @@ public class ResearchProjectResponse {
                 .lifecycleStatus(entity.effectiveLifecycleStatus().name())
                 .lifecycleStatusLabel(entity.effectiveLifecycleStatus().getLabel())
                 .closureReason(entity.getClosureReason())
+                .extensionRequestedDate(entity.getExtensionRequestedDate() != null ? entity.getExtensionRequestedDate().toString() : null)
+                .extensionReason(entity.getExtensionReason())
+                .extensionStatus(entity.effectiveExtensionStatus())
+                .extensionCount(entity.effectiveExtensionCount())
+                .acceptanceGrade(entity.getAcceptanceGrade())
+                .councilDecisionCode(entity.getCouncilDecisionCode())
                 .build();
     }
 }

@@ -2,8 +2,12 @@ package com.tvu.research.service;
 
 import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateProjectRequest;
+import com.tvu.research.dto.request.ExtensionDecisionRequest;
+import com.tvu.research.dto.request.ExtensionRequestDto;
+import com.tvu.research.dto.request.ProjectDecisionRequest;
 import com.tvu.research.dto.request.UpdateChecklistItemRequest;
 import com.tvu.research.dto.request.UpdateProjectRequest;
+import com.tvu.research.dto.response.AuditLogResponse;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ResearchProjectResponse;
 
@@ -23,7 +27,15 @@ public interface IProjectService {
 
     ResearchProjectResponse advanceStage(Long projectId, String note);
 
+    ResearchProjectResponse advanceStage(Long projectId, ProjectDecisionRequest request);
+
     ResearchProjectResponse requestRevision(Long projectId, String note);
+
+    ResearchProjectResponse requestExtension(Long projectId, ExtensionRequestDto request);
+
+    ResearchProjectResponse decideExtension(Long projectId, ExtensionDecisionRequest request);
+
+    List<AuditLogResponse> getTimeline(Long projectId);
 
     JournalManuscriptResponse syncProjectToJournal(Long projectId);
 

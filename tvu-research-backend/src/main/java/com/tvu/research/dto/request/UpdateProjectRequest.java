@@ -7,6 +7,7 @@ import lombok.Getter;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 @Getter
 @Setter
@@ -22,6 +23,8 @@ public class UpdateProjectRequest {
     @DecimalMax(value = "2000.0", message = "Kinh phí tối đa 2000 triệu VNĐ")
     private BigDecimal budgetMillions;
 
-    @Size(max = 30000, message = "Nội dung thuyết minh tối đa 30000 ký tự")
+    private LocalDate deadlineDate;
+
+    @Size(max = 120000, message = "Nội dung thuyết minh tối đa 120000 ký tự")
     private String rawDossierText;
 }

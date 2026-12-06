@@ -29,5 +29,6 @@ public class CreateManuscriptRequest {
 
     private String abstractVi;
     private List<String> keywords;
+    @Size(max = 120000, message = "Nội dung bản thảo tối đa 120000 ký tự.")
     private String rawManuscriptText;
 }

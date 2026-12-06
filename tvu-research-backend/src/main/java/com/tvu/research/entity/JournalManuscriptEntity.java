@@ -90,6 +90,23 @@ public class JournalManuscriptEntity extends BaseAuditEntity {
     @Column(name = "closure_reason", length = 1000)
     private String closureReason;
 
+    @Column(name = "review_round")
+    @Builder.Default
+    private Integer reviewRound = 1;
+
+    @Column(name = "review_recommendation", length = 48)
+    private String reviewRecommendation;
+
+    @Column(name = "blinded_review_summary", columnDefinition = "TEXT")
+    private String blindedReviewSummary;
+
+    @Column(name = "author_revision_response", columnDefinition = "TEXT")
+    private String authorRevisionResponse;
+
+    public int effectiveReviewRound() {
+        return reviewRound == null || reviewRound < 1 ? 1 : reviewRound;
+    }
+
     public RecordLifecycleStatus effectiveLifecycleStatus() {
         return lifecycleStatus == null ? RecordLifecycleStatus.ACTIVE : lifecycleStatus;
     }

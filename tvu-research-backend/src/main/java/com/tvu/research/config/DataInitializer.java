@@ -87,49 +87,63 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void seedUsers() {
-        if (userRepository.count() > 0) {
-            return;
-        }
         String encoded = passwordEncoder.encode(DEFAULT_DEMO_PASSWORD);
-        userRepository.saveAll(List.of(
-                UserEntity.builder()
-                        .username("nghi.nt")
-                        .passwordHash(encoded)
-                        .fullName("ThS. Nguyễn Thanh Nghị")
-                        .title("Giảng viên · Chủ nhiệm Đề tài")
-                        .unit("Khoa Luật")
-                        .lecturerCode("GV-LUAT-005")
-                        .role(UserRole.PI)
-                        .build(),
-                UserEntity.builder()
-                        .username("son.nq")
-                        .passwordHash(encoded)
-                        .fullName("PGS. TS Ngô Quang Sơn")
-                        .title("Trưởng phòng Quản lý KH&CN")
-                        .unit("Phòng KHCN-ĐMST")
-                        .lecturerCode("GV-KHCN-001")
-                        .role(UserRole.RESEARCH_MANAGER)
-                        .build(),
-                UserEntity.builder()
-                        .username("mai.dtt")
-                        .passwordHash(encoded)
-                        .fullName("ThS. Đặng Thị Thanh Mai")
-                        .title("Thư ký Tòa soạn Tạp chí KH")
-                        .unit("Tòa soạn Tạp chí ĐH Trưng Vương")
-                        .lecturerCode("GV-TCKH-001")
-                        .role(UserRole.JOURNAL_MANAGER)
-                        .build(),
-                UserEntity.builder()
-                        .username("oanh.nh")
-                        .passwordHash(encoded)
-                        .fullName("TS. Nguyễn Huy Oanh")
-                        .title("Ban Giám hiệu Trường ĐH Trưng Vương")
-                        .unit("Ban Giám hiệu")
-                        .lecturerCode("GV-BGH-001")
-                        .role(UserRole.EXECUTIVE_BOARD)
-                        .build()
-        ));
-        log.info("Seeded 4 TVU ResearchHub accounts");
+        if (userRepository.count() == 0) {
+            userRepository.saveAll(List.of(
+                    UserEntity.builder()
+                            .username("nghi.nt")
+                            .passwordHash(encoded)
+                            .fullName("ThS. Nguyễn Thanh Nghị")
+                            .title("Giảng viên · Chủ nhiệm Đề tài")
+                            .unit("Khoa Luật")
+                            .lecturerCode("GV-LUAT-005")
+                            .role(UserRole.PI)
+                            .build(),
+                    UserEntity.builder()
+                            .username("son.nq")
+                            .passwordHash(encoded)
+                            .fullName("PGS. TS Ngô Quang Sơn")
+                            .title("Trưởng phòng Quản lý KH&CN")
+                            .unit("Phòng KHCN-ĐMST")
+                            .lecturerCode("GV-KHCN-001")
+                            .role(UserRole.RESEARCH_MANAGER)
+                            .build(),
+                    UserEntity.builder()
+                            .username("mai.dtt")
+                            .passwordHash(encoded)
+                            .fullName("ThS. Đặng Thị Thanh Mai")
+                            .title("Thư ký Tòa soạn Tạp chí KH")
+                            .unit("Tòa soạn Tạp chí ĐH Trưng Vương")
+                            .lecturerCode("GV-TCKH-001")
+                            .role(UserRole.JOURNAL_MANAGER)
+                            .build(),
+                    UserEntity.builder()
+                            .username("oanh.nh")
+                            .passwordHash(encoded)
+                            .fullName("TS. Nguyễn Huy Oanh")
+                            .title("Ban Giám hiệu Trường ĐH Trưng Vương")
+                            .unit("Ban Giám hiệu")
+                            .lecturerCode("GV-BGH-001")
+                            .role(UserRole.EXECUTIVE_BOARD)
+                            .build()
+            ));
+            log.info("Seeded 4 TVU ResearchHub accounts");
+        }
+        if (!userRepository.existsByUsernameIgnoreCase("admin.tvu")) {
+            String adminCode = userRepository.existsByLecturerCodeIgnoreCase("GV-ADMIN-001")
+                    ? "GV-ADMIN-LOCAL"
+                    : "GV-ADMIN-001";
+            userRepository.save(UserEntity.builder()
+                    .username("admin.tvu")
+                    .passwordHash(encoded)
+                    .fullName("Quản trị Hệ thống TVU")
+                    .title("Quản trị Hệ thống · Ban Giám hiệu")
+                    .unit("Ban Giám hiệu")
+                    .lecturerCode(adminCode)
+                    .role(UserRole.EXECUTIVE_BOARD)
+                    .build());
+            log.info("Seeded local dev EXECUTIVE_BOARD account 'admin.tvu'");
+        }
     }
 
     private void seedReviewers() {

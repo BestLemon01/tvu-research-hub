@@ -1,29 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  BookOpen,
-  FlaskConical,
-  FolderKanban,
-  HelpCircle,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Play,
-  RotateCcw,
-  Scale,
-  ShieldCheck,
-  X,
-} from 'lucide-react';
+import { Menu, Search, X } from 'lucide-react';
 import { ExecutiveDashboardView } from '../components/ExecutiveDashboardView';
 import { QD402ModuleView } from '../components/QD402ModuleView';
 import { JournalModuleView } from '../components/JournalModuleView';
 import { QD287HemisView } from '../components/QD287HemisView';
 import { AIGovernanceView } from '../components/AIGovernanceView';
+import { AdminConsoleView } from '../components/AdminConsoleView';
 import { UserGuideView } from '../components/UserGuideView';
+import { CommandPalette } from '../components/ui/CommandPalette';
 import { registerSandboxHandlers } from '../services/sandboxBridge';
 import type { AIAnalyzeResponse, AITaskType } from '../services/aiClient';
 import {
   QD402_STAGES,
   type ActiveNavSection,
+  type AdminUserRecord,
   type AiProposalRecord,
   type AiRunRecord,
   type AttachmentEntityType,
@@ -57,15 +47,57 @@ const NAV_ITEMS: Array<{
   id: ActiveNavSection;
   label: string;
   breadcrumb: string;
-  icon: typeof LayoutDashboard;
 }> = [
-  { id: 'dashboard', label: 'Điều hành & Cảnh báo', breadcrumb: 'Sandbox / Tổng quan KH&CN', icon: LayoutDashboard },
-  { id: 'qd402', label: 'Đề tài KH&CN (QĐ 402)', breadcrumb: 'Sandbox / Vòng đời 07 giai đoạn', icon: FolderKanban },
-  { id: 'journal', label: 'Tòa soạn Tạp chí (12 bước)', breadcrumb: 'Sandbox / Quy trình xuất bản & COI', icon: BookOpen },
-  { id: 'qd287_hemis', label: 'Quy đổi QĐ 287 & HEMIS', breadcrumb: 'Sandbox / Quy đổi giờ chuẩn', icon: Scale },
-  { id: 'ai_governance', label: 'Kiểm soát AI & MCP', breadcrumb: 'Sandbox / Proposals, MCP & Audit', icon: ShieldCheck },
-  { id: 'user_guide', label: 'Hướng dẫn sử dụng', breadcrumb: 'Sandbox / Tài liệu vận hành', icon: HelpCircle },
+  { id: 'dashboard', label: 'Điều hành & Cảnh báo', breadcrumb: 'Trải nghiệm / Tổng quan KH&CN' },
+  { id: 'qd402', label: 'Đề tài KH&CN (QĐ 402)', breadcrumb: 'Trải nghiệm / Vòng đời 07 giai đoạn' },
+  { id: 'journal', label: 'Tòa soạn Tạp chí (12 bước)', breadcrumb: 'Trải nghiệm / Quy trình xuất bản & COI' },
+  { id: 'qd287_hemis', label: 'Quy đổi QĐ 287 & HEMIS', breadcrumb: 'Trải nghiệm / Quy đổi giờ chuẩn' },
+  { id: 'ai_governance', label: 'Đề xuất AI & Nhật ký', breadcrumb: 'Trải nghiệm / Đề xuất chờ duyệt & Nhật ký' },
+  { id: 'admin_console', label: 'Quản trị hệ thống', breadcrumb: 'Trải nghiệm / Tài khoản, Phân quyền & Chuyên gia' },
+  { id: 'user_guide', label: 'Hướng dẫn sử dụng', breadcrumb: 'Trải nghiệm / Tài liệu vận hành' },
 ];
+
+const SANDBOX_ROLE_LABELS: Record<AdminUserRecord['role'], string> = {
+  PI: 'Chủ nhiệm đề tài (PI)',
+  RESEARCH_MANAGER: 'Quản lý NCKH (Phòng KHCN)',
+  JOURNAL_MANAGER: 'Quản lý Tạp chí (Tòa soạn)',
+  EXECUTIVE_BOARD: 'Ban Giám hiệu / Quản trị',
+};
+
+function createInitialSandboxUsers(): AdminUserRecord[] {
+  const roleMap: Record<UserRoleKey, AdminUserRecord['role']> = {
+    pi: 'PI',
+    research_manager: 'RESEARCH_MANAGER',
+    journal_manager: 'JOURNAL_MANAGER',
+    executive_board: 'EXECUTIVE_BOARD',
+  };
+  return [
+    ...SANDBOX_ACCOUNTS.map((acc, idx) => ({
+      id: `sb-u-${idx + 1}`,
+      username: acc.username ?? acc.id,
+      fullName: acc.fullName,
+      title: acc.title,
+      unit: acc.unit,
+      lecturerCode: acc.lecturerCode ?? `GV-SB-00${idx + 1}`,
+      role: roleMap[acc.role],
+      roleLabel: SANDBOX_ROLE_LABELS[roleMap[acc.role]],
+      active: true,
+      tokenVersion: 0,
+    })),
+    {
+      id: 'sb-u-admin',
+      username: 'admin.tvu',
+      fullName: 'Quản trị Hệ thống TVU',
+      title: 'Quản trị Hệ thống · Ban Giám hiệu',
+      unit: 'Ban Giám hiệu',
+      lecturerCode: 'GV-ADMIN-001',
+      role: 'EXECUTIVE_BOARD',
+      roleLabel: SANDBOX_ROLE_LABELS.EXECUTIVE_BOARD,
+      active: true,
+      tokenVersion: 0,
+    },
+  ];
+}
 
 function neutralizeCsv(val: string | number): string {
   const raw = String(val ?? '');
@@ -83,6 +115,7 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
   const [activeAccount, setActiveAccount] = useState<SimulatedAccount>(SANDBOX_ACCOUNTS[0]);
   const [activeNav, setActiveNav] = useState<ActiveNavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const [projects, setProjects] = useState<ResearchProject[]>(initial.projects);
   const [manuscripts, setManuscripts] = useState<JournalManuscript[]>(initial.manuscripts);
@@ -91,9 +124,14 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
   const [auditLogs, setAuditLogs] = useState<HumanDecisionLog[]>(initial.auditLogs);
   const [aiRuns, setAiRuns] = useState<AiRunRecord[]>([]);
   const [aiProposals, setAiProposals] = useState<AiProposalRecord[]>([]);
+  const [sandboxUsers, setSandboxUsers] = useState<AdminUserRecord[]>(() =>
+    createInitialSandboxUsers(),
+  );
 
   const [selectedProjectId, setSelectedProjectId] = useState<string>(initial.projects[0]?.id ?? '');
-  const [selectedManuscriptId, setSelectedManuscriptId] = useState<string>(initial.manuscripts[0]?.id ?? '');
+  const [selectedManuscriptId, setSelectedManuscriptId] = useState<string>(
+    initial.manuscripts[0]?.id ?? '',
+  );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [demoTourActive, setDemoTourActive] = useState(false);
@@ -101,11 +139,28 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
 
   const idCounterRef = useRef(100);
   const nextId = () => String(++idCounterRef.current);
-  const sandboxAttachmentsRef = useRef<Map<string, { meta: AttachmentRecord; blob: Blob }>>(new Map());
+  const sandboxAttachmentsRef = useRef<Map<string, { meta: AttachmentRecord; blob: Blob }>>(
+    new Map(),
+  );
 
-  // Refs so registered sandbox handlers always read latest state
-  const stateRef = useRef({ activeAccount, projects, manuscripts, reviewers, outputs });
-  stateRef.current = { activeAccount, projects, manuscripts, reviewers, outputs };
+  const stateRef = useRef({
+    activeAccount,
+    projects,
+    manuscripts,
+    reviewers,
+    outputs,
+    auditLogs,
+    sandboxUsers,
+  });
+  stateRef.current = {
+    activeAccount,
+    projects,
+    manuscripts,
+    reviewers,
+    outputs,
+    auditLogs,
+    sandboxUsers,
+  };
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -133,6 +188,30 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
     [],
   );
 
+  // Release reviewers helper for Sandbox
+  const releaseReviewersForManuscript = useCallback((assignedLabels: string[]) => {
+    if (!assignedLabels.length) return;
+    setReviewers((prev) =>
+      prev.map((r) => {
+        const wasAssigned = assignedLabels.some((lbl) =>
+          lbl.toLowerCase().includes(r.name.toLowerCase()),
+        );
+        return wasAssigned ? { ...r, activeReviews: Math.max(0, r.activeReviews - 1) } : r;
+      }),
+    );
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   useEffect(() => {
     registerSandboxHandlers({
       runAIAnalysis: async (
@@ -142,10 +221,15 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
       ): Promise<AIAnalyzeResponse> => {
         await new Promise((r) => window.setTimeout(r, 450));
         const { activeAccount: user, projects: prjs, manuscripts: mss } = stateRef.current;
-        const piiMatches = inputContent.match(/(?:\b0\d{9}\b|[\w.+-]+@[\w.-]+\.\w{2,}|\b\d{12}\b)/g) ?? [];
+        const piiMatches =
+          inputContent.match(/(?:\b0\d{9}\b|[\w.+-]+@[\w.-]+\.\w{2,}|\b\d{12}\b)/g) ?? [];
         const runNum = ++idCounterRef.current;
-        const targetPrj = options?.targetId ? prjs.find((p) => p.id === options.targetId) : undefined;
-        const targetMs = options?.targetId ? mss.find((m) => m.id === options.targetId) : undefined;
+        const targetPrj = options?.targetId
+          ? prjs.find((p) => p.id === options.targetId)
+          : undefined;
+        const targetMs = options?.targetId
+          ? mss.find((m) => m.id === options.targetId)
+          : undefined;
         const recordCode = targetPrj?.code ?? targetMs?.code ?? taskType.toUpperCase();
 
         let markdown = '';
@@ -192,14 +276,19 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
         } else if (taskType === 'qd287_hemis') {
           summary = 'Đối soát Sandbox QĐ 287 & HEMIS: khớp công thức 1/3 ưu tiên + 2/3 chia đều.';
           markdown = `### 1. Kết quả đối soát giờ chuẩn QĐ 287 (Sandbox)
-- Toàn bộ sản phẩm trong bảng áp dụng đúng công thức chia giờ nhiều tác giả (**1/3 ưu tiên + 2/3 chia đều**).
-- Các dòng \`Chờ thẩm định\` chưa được cộng vào tổng giờ chính thức của Ban Giám hiệu.
+- Toàn bộ sản phẩm áp dụng đúng công thức chia giờ nhiều tác giả (**1/3 ưu tiên + 2/3 chia đều**).
+- Các dòng \`Chờ thẩm định\` chưa được cộng vào tổng giờ chính thức và không xuất ra CSV HEMIS.
 
 ### 2. Kiểm tra minh chứng HEMIS
 - Khuyến nghị kiểm tra mã DOI / Số Quyết định nghiệm thu trước khi xuất CSV Sheet **BBKH** và **NV**.`;
-          structuredJson = { mode: 'sandbox_dry_run', formula: '1/3 lead + 2/3 shared', status: 'VERIFIED' };
+          structuredJson = {
+            mode: 'sandbox_dry_run',
+            formula: '1/3 lead + 2/3 shared',
+            status: 'VERIFIED',
+          };
         } else {
-          summary = 'Tổng hợp Điều hành Sandbox: 03 đề tài cần bám hạn QĐ 402 và 01 bản thảo phản biện >14 ngày.';
+          summary =
+            'Tổng hợp Điều hành Sandbox: 03 đề tài cần bám hạn QĐ 402 và 01 bản thảo phản biện >14 ngày.';
           markdown = `### 1. Điểm nghẽn tiến độ nổi bật (Sandbox)
 - **Đề tài QĐ 402:** TVU-2026-03 quá hạn báo cáo tiến độ 6 ngày; TVU-2026-02 và TVU-2026-04 sắp đến hạn.
 - **Tòa soạn 12 bước:** MS-2026-016 đang ở Bước 6 quá 14 ngày (19 ngày).
@@ -211,13 +300,18 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           structuredJson = { mode: 'sandbox_dry_run', priorityActions: 3 };
         }
 
-        if (options?.createProposal && (taskType === 'qd402_review' || taskType === 'journal_triage') && options.targetId) {
+        if (
+          options?.createProposal &&
+          (taskType === 'qd402_review' || taskType === 'journal_triage') &&
+          options.targetId
+        ) {
           proposalId = ++idCounterRef.current;
           proposalStatus = 'PENDING';
           const newProp: AiProposalRecord = {
             id: String(proposalId),
             aiRunId: String(runNum),
-            proposalType: taskType === 'qd402_review' ? 'REQUEST_REVISION_TMP04' : 'JOURNAL_TRIAGE_NOTE',
+            proposalType:
+              taskType === 'qd402_review' ? 'REQUEST_REVISION_TMP04' : 'JOURNAL_TRIAGE_NOTE',
             targetModule: taskType === 'qd402_review' ? 'QD402' : 'JOURNAL',
             targetId: options.targetId,
             targetCode: recordCode,
@@ -268,14 +362,27 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
         const lower = file.name.toLowerCase();
         if (lower.endsWith('.txt') || lower.endsWith('.md') || lower.endsWith('.csv')) {
           const text = (await file.text()).trim();
-          return { filename: file.name, fileType: lower.split('.').pop() || 'txt', characterCount: text.length, text };
+          return {
+            filename: file.name,
+            fileType: lower.split('.').pop() || 'txt',
+            characterCount: text.length,
+            text,
+          };
         }
-        const preview = `[SANDBOX EXTRACT] Đã nhận tệp "${file.name}" (${Math.round(file.size / 1024)} KB).\nTrong chế độ Sandbox cục bộ (không tải tệp lên server), nội dung mẫu được nạp sẵn để bạn thử AI rà soát ngay.\n(Chế độ đăng nhập thật sẽ dùng Apache POI / PDFBox trên backend Spring Boot để trích xuất nguyên văn .docx/.pdf.)`;
-        return { filename: file.name, fileType: lower.endsWith('.pdf') ? 'pdf' : 'docx', characterCount: preview.length, text: preview };
+        const preview = `[SANDBOX EXTRACT] Đã nhận tệp "${file.name}" (${Math.round(file.size / 1024)} KB).\nTrong chế độ Sandbox cục bộ, nội dung mẫu được nạp sẵn để thử rà soát AI ngay.`;
+        return {
+          filename: file.name,
+          fileType: lower.endsWith('.pdf') ? 'pdf' : 'docx',
+          characterCount: preview.length,
+          text: preview,
+        };
       },
 
       verifyDoi: async (doi: string) => {
-        const normalized = doi.trim().replace(/^https?:\/\/(dx\.)?doi\.org\//i, '').replace(/^doi:\s*/i, '');
+        const normalized = doi
+          .trim()
+          .replace(/^https?:\/\/(dx\.)?doi\.org\//i, '')
+          .replace(/^doi:\s*/i, '');
         const validSyntax = /^10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+$/.test(normalized);
         return {
           normalizedDoi: normalized,
@@ -286,17 +393,47 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           publisher: validSyntax ? 'Tạp chí Khoa học Trường ĐH Trưng Vương (Sandbox)' : undefined,
           publishedYear: validSyntax ? new Date().getFullYear() : undefined,
           statusNote: validSyntax
-            ? 'Định dạng DOI hợp lệ (kết quả mô phỏng trong Sandbox — không gọi API ngoài).'
+            ? 'Định dạng DOI hợp lệ (kết quả mô phỏng trong Sandbox).'
             : 'Mã DOI không đúng chuẩn quốc tế 10.xxxx/...',
         };
       },
 
-      downloadHemisCsv: async (sheet: 'NV' | 'BBKH') => {
-        const rows = stateRef.current.outputs.filter((o) => o.hemisSheet === sheet);
+      // Exports ONLY 'Đã thẩm định' + optional year filter (parity with backend!)
+      downloadHemisCsv: async (sheet: 'NV' | 'BBKH', year?: number) => {
+        const rows = stateRef.current.outputs.filter(
+          (o) =>
+            o.hemisSheet === sheet &&
+            o.status === 'Đã thẩm định' &&
+            (year == null || o.year === year),
+        );
         const headers =
           sheet === 'NV'
-            ? ['Mã cán bộ', 'Họ và tên', 'Đơn vị', 'Tên nhiệm vụ', 'Loại hình', 'Năm', 'Số tác giả', 'Vai trò', 'Giờ QĐ 287', 'Minh chứng', 'Trạng thái']
-            : ['Mã cán bộ', 'Họ và tên', 'Đơn vị', 'Tên bài báo', 'Phân loại', 'Năm', 'Số tác giả', 'Vai trò', 'Giờ QĐ 287', 'Mã DOI', 'Trạng thái'];
+            ? [
+                'Mã cán bộ',
+                'Họ và tên',
+                'Đơn vị',
+                'Tên nhiệm vụ',
+                'Loại hình',
+                'Năm',
+                'Số tác giả',
+                'Vai trò',
+                'Giờ QĐ 287',
+                'Minh chứng',
+                'Trạng thái',
+              ]
+            : [
+                'Mã cán bộ',
+                'Họ và tên',
+                'Đơn vị',
+                'Tên bài báo',
+                'Phân loại',
+                'Năm',
+                'Số tác giả',
+                'Vai trò',
+                'Giờ QĐ 287',
+                'Mã DOI',
+                'Trạng thái',
+              ];
         const csvLines = [
           headers,
           ...rows.map((r) => [
@@ -320,7 +457,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = `SANDBOX_HEMIS_${sheet}_${new Date().getFullYear()}.csv`;
+        a.download = `SANDBOX_HEMIS_${sheet}_${year ?? new Date().getFullYear()}.csv`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -346,10 +483,18 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
         const name = String(params.name ?? '');
         const args = (params.arguments as Record<string, unknown> | undefined) ?? {};
         if (name === 'journal.check_coi') {
-          const ms = stateRef.current.manuscripts.find((m) => Number(m.id) === Number(args.manuscriptId));
-          const rev = stateRef.current.reviewers.find((r) => Number(r.id) === Number(args.reviewerId));
+          const ms = stateRef.current.manuscripts.find(
+            (m) => Number(m.id) === Number(args.manuscriptId),
+          );
+          const rev = stateRef.current.reviewers.find(
+            (r) => Number(r.id) === Number(args.reviewerId),
+          );
           if (!ms || !rev) {
-            return { jsonrpc: '2.0', id, error: { code: -32602, message: 'Không tìm thấy bản thảo hoặc chuyên gia trong Sandbox.' } };
+            return {
+              jsonrpc: '2.0',
+              id,
+              error: { code: -32602, message: 'Không tìm thấy bản thảo hoặc chuyên gia trong Sandbox.' },
+            };
           }
           const coi = checkConflictOfInterest(ms, rev);
           return {
@@ -369,15 +514,27 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           return {
             jsonrpc: '2.0',
             id,
-            result: { sandbox: true, normalizedDoi: String(args.doi ?? ''), validSyntax: true, statusNote: 'Xác thực mô phỏng trong Sandbox.' },
+            result: {
+              sandbox: true,
+              normalizedDoi: String(args.doi ?? ''),
+              validSyntax: true,
+              statusNote: 'Xác thực mô phỏng trong Sandbox.',
+            },
           };
         }
         return {
           jsonrpc: '2.0',
           id,
-          result: { sandbox: true, dryRun: true, requiresConfirm: true, proposalStatus: 'PENDING', projectId: args.projectId },
+          result: {
+            sandbox: true,
+            dryRun: true,
+            requiresConfirm: true,
+            proposalStatus: 'PENDING',
+            projectId: args.projectId,
+          },
         };
       },
+
       listAttachments: async (entityType: AttachmentEntityType, entityId: string) => {
         return Array.from(sandboxAttachmentsRef.current.values())
           .map((x) => x.meta)
@@ -414,6 +571,80 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
       deleteAttachment: async (attachmentId: string) => {
         sandboxAttachmentsRef.current.delete(attachmentId);
       },
+      getTimeline: async (entityType: 'PROJECT' | 'MANUSCRIPT', entityId: string) => {
+        const { projects: prjs, manuscripts: mss, auditLogs: logs, activeAccount: user } =
+          stateRef.current;
+        const code =
+          entityType === 'PROJECT'
+            ? prjs.find((p) => p.id === entityId)?.code
+            : mss.find((m) => m.id === entityId)?.code;
+        if (!code) return [];
+        const matched = logs.filter((l) => l.recordCode.includes(code));
+        if (entityType === 'MANUSCRIPT' && user.role === 'pi') {
+          return matched.map((l) => {
+            const combined = `${l.aiProposalSummary} ${l.humanAction}`.toLowerCase();
+            if (combined.includes('phản biện') || combined.includes('coi')) {
+              return {
+                ...l,
+                aiProposalSummary: 'Cập nhật quy trình phản biện kín',
+                humanAction: 'Đã cập nhật bởi Tòa soạn (ẩn danh chuyên gia phản biện)',
+              };
+            }
+            return l;
+          });
+        }
+        return matched;
+      },
+      listAdminUsers: async () => stateRef.current.sandboxUsers,
+      createAdminUser: async (payload) => {
+        const uname = payload.username.trim().toLowerCase();
+        if (stateRef.current.sandboxUsers.some((u) => u.username.toLowerCase() === uname)) {
+          throw new Error(`Tên đăng nhập "${uname}" đã tồn tại.`);
+        }
+        const created: AdminUserRecord = {
+          id: `sb-u-${nextId()}`,
+          username: uname,
+          fullName: payload.fullName.trim(),
+          title: payload.title?.trim() || SANDBOX_ROLE_LABELS[payload.role],
+          unit: payload.unit.trim(),
+          lecturerCode:
+            payload.lecturerCode?.trim().toUpperCase() ||
+            `GV-SB-${String(stateRef.current.sandboxUsers.length + 1).padStart(3, '0')}`,
+          role: payload.role,
+          roleLabel: SANDBOX_ROLE_LABELS[payload.role],
+          active: true,
+          tokenVersion: 0,
+        };
+        setSandboxUsers((prev) => [...prev, created]);
+        return created;
+      },
+      updateAdminUser: async (userId, payload) => {
+        const existing = stateRef.current.sandboxUsers.find((u) => u.id === userId);
+        if (!existing) throw new Error('Không tìm thấy tài khoản trong Sandbox.');
+        const nextRole = payload.role ?? existing.role;
+        const securityChanged =
+          (payload.role !== undefined && payload.role !== existing.role) ||
+          (payload.active !== undefined && payload.active !== existing.active);
+        const updated: AdminUserRecord = {
+          ...existing,
+          fullName: payload.fullName !== undefined ? payload.fullName : existing.fullName,
+          title: payload.title !== undefined ? payload.title : existing.title,
+          unit: payload.unit !== undefined ? payload.unit : existing.unit,
+          role: nextRole,
+          roleLabel: SANDBOX_ROLE_LABELS[nextRole],
+          active: payload.active !== undefined ? payload.active : existing.active,
+          tokenVersion: securityChanged ? existing.tokenVersion + 1 : existing.tokenVersion,
+        };
+        setSandboxUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+        return updated;
+      },
+      resetAdminUserPassword: async (userId) => {
+        const existing = stateRef.current.sandboxUsers.find((u) => u.id === userId);
+        if (!existing) throw new Error('Không tìm thấy tài khoản trong Sandbox.');
+        const updated: AdminUserRecord = { ...existing, tokenVersion: existing.tokenVersion + 1 };
+        setSandboxUsers((prev) => prev.map((u) => (u.id === userId ? updated : u)));
+        return updated;
+      },
     });
 
     return () => {
@@ -422,7 +653,10 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   }, []);
 
   const visibleProjects = useMemo(
-    () => (activeAccount.role === 'pi' ? projects.filter((p) => p.ownerUsername === activeAccount.username) : projects),
+    () =>
+      activeAccount.role === 'pi'
+        ? projects.filter((p) => p.ownerUsername === activeAccount.username)
+        : projects,
     [activeAccount, projects],
   );
 
@@ -434,19 +668,27 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   }, [activeAccount, manuscripts]);
 
   const visibleOutputs = useMemo(
-    () => (activeAccount.role === 'pi' ? outputs.filter((o) => o.lecturerCode === activeAccount.lecturerCode) : outputs),
+    () =>
+      activeAccount.role === 'pi'
+        ? outputs.filter((o) => o.lecturerCode === activeAccount.lecturerCode)
+        : outputs,
     [activeAccount, outputs],
   );
 
   const dashboardSummary = useMemo<DashboardSummary>(() => {
-    const overdueOrSoonProjects = projects.filter((p) => p.daysUntilDeadline <= 10 && p.stage !== 'Lưu trữ');
-    const stalledManuscripts = manuscripts.filter((m) => m.step === 6 && m.daysInCurrentStep > 14);
+    const isActive = (s?: string) => s !== 'REJECTED' && s !== 'WITHDRAWN';
+    const overdueOrSoonProjects = projects.filter(
+      (p) => p.daysUntilDeadline <= 10 && p.stage !== 'Lưu trữ' && isActive(p.lifecycleStatus),
+    );
+    const stalledManuscripts = manuscripts.filter(
+      (m) => m.step === 6 && m.daysInCurrentStep > 14 && isActive(m.lifecycleStatus),
+    );
     const totalConvertedHours = outputs
       .filter((o) => o.status === 'Đã thẩm định')
       .reduce((acc, o) => Math.round((acc + o.convertedHours) * 10) / 10, 0);
     const projectsByStage: Record<string, number> = {};
     for (const st of QD402_STAGES) {
-      projectsByStage[st] = projects.filter((p) => p.stage === st).length;
+      projectsByStage[st] = projects.filter((p) => p.stage === st && isActive(p.lifecycleStatus)).length;
     }
     return {
       totalProjects: projects.length,
@@ -466,15 +708,12 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     };
   }, [projects, manuscripts, outputs, aiProposals, aiRuns]);
 
-  const switchSandboxRole = useCallback(
-    (role: UserRoleKey, targetNav?: ActiveNavSection) => {
-      const next = SANDBOX_ACCOUNTS.find((a) => a.role === role) ?? SANDBOX_ACCOUNTS[0];
-      setActiveAccount(next);
-      setActiveNav(targetNav && next.allowedNavs.includes(targetNav) ? targetNav : next.defaultNav);
-      setMobileMenuOpen(false);
-    },
-    [],
-  );
+  const switchSandboxRole = useCallback((role: UserRoleKey, targetNav?: ActiveNavSection) => {
+    const next = SANDBOX_ACCOUNTS.find((a) => a.role === role) ?? SANDBOX_ACCOUNTS[0];
+    setActiveAccount(next);
+    setActiveNav(targetNav && next.allowedNavs.includes(targetNav) ? targetNav : next.defaultNav);
+    setMobileMenuOpen(false);
+  }, []);
 
   const applyDemoStep = useCallback(
     (idx: number) => {
@@ -499,38 +738,49 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     setAuditLogs(fresh.auditLogs);
     setAiRuns([]);
     setAiProposals([]);
+    setSandboxUsers(createInitialSandboxUsers());
     setSelectedProjectId(fresh.projects[0]?.id ?? '');
     setSelectedManuscriptId(fresh.manuscripts[0]?.id ?? '');
     setDemoTourActive(false);
     showToast('Đã đặt lại toàn bộ dữ liệu Sandbox về trạng thái ban đầu.');
   };
 
-  // In-memory Sandbox action handlers
+  // In-memory Sandbox Handlers (matching backend business rules)
   const handleCreateProject = async (payload: {
     title: string;
     principalInvestigator: string;
     unit: string;
     field: string;
     budgetMillions: number;
+    startDate?: string;
+    deadlineDate?: string;
+    abstractText?: string;
     rawDossierText?: string;
   }): Promise<boolean> => {
     const id = nextId();
     const code = `TVU-2026-${String(projects.length + 1).padStart(2, '0')}`;
+    const start = payload.startDate || new Date().toISOString().slice(0, 10);
+    const deadline =
+      payload.deadlineDate || new Date(Date.now() + 180 * 86_400_000).toISOString().slice(0, 10);
+    const daysLeft = Math.round(
+      (new Date(`${deadline}T00:00:00`).getTime() - Date.now()) / 86_400_000,
+    );
     const created: ResearchProject = {
       id,
       code,
       title: payload.title,
-      principalInvestigator: activeAccount.role === 'pi' ? activeAccount.fullName : payload.principalInvestigator,
+      principalInvestigator:
+        activeAccount.role === 'pi' ? activeAccount.fullName : payload.principalInvestigator,
       ownerUsername: activeAccount.username,
       unit: activeAccount.role === 'pi' ? activeAccount.unit : payload.unit,
       field: payload.field,
       stage: 'Tiếp nhận',
-      startDate: new Date().toISOString().slice(0, 10),
-      deadlineDate: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10),
-      daysUntilDeadline: 30,
+      startDate: start,
+      deadlineDate: deadline,
+      daysUntilDeadline: daysLeft,
       budgetMillions: payload.budgetMillions,
       expectedOutputs: ['01 Báo cáo tổng kết', '01 Bài báo Tạp chí KH ĐH Trưng Vương'],
-      abstract: payload.title,
+      abstract: payload.abstractText || payload.title,
       keywords: [payload.field],
       rawDossierText: payload.rawDossierText || `Hồ sơ Sandbox ${code}: ${payload.title}`,
       checklist: [
@@ -543,6 +793,8 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
         { id: 'c7', label: '7. Minh chứng sản phẩm tiền đề', status: 'Cần làm rõ', note: 'Chờ kiểm tra.' },
       ],
       eligibleForJournalSync: false,
+      extensionStatus: 'NONE',
+      extensionCount: 0,
     };
     setProjects((prev) => [created, ...prev]);
     setSelectedProjectId(id);
@@ -551,11 +803,37 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     return true;
   };
 
-  const handleUpdateProject = async (projectId: string, rawDossierText: string): Promise<boolean> => {
-    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, rawDossierText } : p)));
+  const handleUpdateProject = async (
+    projectId: string,
+    payload: {
+      title?: string;
+      field?: string;
+      budgetMillions?: number;
+      deadlineDate?: string;
+      rawDossierText?: string;
+    },
+  ): Promise<boolean> => {
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== projectId) return p;
+        const nextDeadline = payload.deadlineDate ?? p.deadlineDate;
+        const daysLeft = payload.deadlineDate
+          ? Math.round((new Date(`${nextDeadline}T00:00:00`).getTime() - Date.now()) / 86_400_000)
+          : p.daysUntilDeadline;
+        return {
+          ...p,
+          title: payload.title ?? p.title,
+          field: payload.field ?? p.field,
+          budgetMillions: payload.budgetMillions ?? p.budgetMillions,
+          deadlineDate: nextDeadline,
+          daysUntilDeadline: daysLeft,
+          rawDossierText: payload.rawDossierText ?? p.rawDossierText,
+        };
+      }),
+    );
     const code = projects.find((p) => p.id === projectId)?.code ?? projectId;
-    pushAudit('Đề tài QĐ 402', code, 'Cập nhật thuyết minh (Sandbox).', 'Lưu chỉnh sửa thuyết minh');
-    showToast(`[Sandbox] Đã lưu thuyết minh cho ${code}.`);
+    pushAudit('Đề tài QĐ 402', code, 'Cập nhật hồ sơ (Sandbox).', 'Lưu chỉnh sửa thuyết minh/thông tin');
+    showToast(`[Sandbox] Đã lưu cập nhật cho ${code}.`);
     return true;
   };
 
@@ -568,7 +846,12 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     setProjects((prev) =>
       prev.map((p) =>
         p.id === projectId
-          ? { ...p, checklist: p.checklist.map((c) => (c.id === itemCode ? { ...c, status, note: note ?? c.note } : c)) }
+          ? {
+              ...p,
+              checklist: p.checklist.map((c) =>
+                c.id === itemCode ? { ...c, status, note: note ?? c.note } : c,
+              ),
+            }
           : p,
       ),
     );
@@ -576,12 +859,37 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     return true;
   };
 
-  const handleAdvanceProjectStage = async (projectId: string, note: string): Promise<boolean> => {
+  const handleAdvanceProjectStage = async (
+    projectId: string,
+    note: string,
+    options?: { acceptanceGrade?: string; councilDecisionCode?: string },
+  ): Promise<boolean> => {
     const target = projects.find((p) => p.id === projectId);
     if (!target) return false;
     const idx = QD402_STAGES.indexOf(target.stage);
     if (idx < 0 || idx >= QD402_STAGES.length - 1) return false;
     const nextStage = QD402_STAGES[idx + 1];
+
+    if (
+      nextStage === 'Nghiệm thu' &&
+      target.checklist
+        .filter((c) => ['c1', 'c2', 'c3', 'c4', 'c5', 'c6'].includes(c.id))
+        .some((c) => c.status === 'Chưa đạt')
+    ) {
+      showToast('[Sandbox] Không thể duyệt sang Nghiệm thu khi mục 1–6 còn Chưa đạt.');
+      return false;
+    }
+    if (nextStage === 'Lưu trữ' && target.checklist.some((c) => c.status !== 'Đạt')) {
+      showToast('[Sandbox] Cần hoàn tất đủ 7/7 thành phần Đạt trước khi Lưu trữ.');
+      return false;
+    }
+
+    const grade = nextStage === 'Nghiệm thu' ? options?.acceptanceGrade || 'Đạt' : target.acceptanceGrade;
+    const decCode =
+      nextStage === 'Nghiệm thu'
+        ? options?.councilDecisionCode || target.councilDecisionCode
+        : target.councilDecisionCode;
+
     setProjects((prev) =>
       prev.map((p) =>
         p.id === projectId
@@ -589,11 +897,45 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               ...p,
               stage: nextStage,
               humanApprovalNote: note,
-              eligibleForJournalSync: (nextStage === 'Nghiệm thu' || nextStage === 'Hoàn thiện' || nextStage === 'Lưu trữ') && !p.linkedManuscriptId,
+              acceptanceGrade: grade,
+              councilDecisionCode: decCode,
+              eligibleForJournalSync:
+                (nextStage === 'Nghiệm thu' || nextStage === 'Hoàn thiện' || nextStage === 'Lưu trữ') &&
+                !p.linkedManuscriptId,
             }
           : p,
       ),
     );
+
+    if (nextStage === 'Nghiệm thu') {
+      const evidence = decCode || `QĐ-NT-${target.code}`;
+      setOutputs((prev) => {
+        const exists = prev.some((o) => o.evidenceCode === evidence || o.title === target.title);
+        if (exists) return prev;
+        return [
+          {
+            id: nextId(),
+            lecturerName: target.principalInvestigator,
+            lecturerCode: 'GV-TVU-SB',
+            ownerUsername: target.ownerUsername,
+            unit: target.unit,
+            title: target.title,
+            category: 'Đề tài KH&CN cấp Trường (Nghiệm thu)',
+            baseHours: 240,
+            totalAuthors: 1,
+            role: 'Tác giả chính / Chủ nhiệm',
+            convertedHours: 240,
+            year: new Date().getFullYear(),
+            evidenceCode: evidence,
+            hemisSheet: 'NV',
+            sourceOrigin: 'Đề tài QĐ 402',
+            status: 'Chờ thẩm định',
+          },
+          ...prev,
+        ];
+      });
+    }
+
     pushAudit('Đề tài QĐ 402', target.code, `Phê duyệt chuyển sang ${nextStage}.`, note);
     showToast(`[Sandbox] Đã duyệt ${target.code} sang giai đoạn ${nextStage}.`);
     return true;
@@ -602,9 +944,80 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   const handleRequestProjectRevision = async (projectId: string, note: string): Promise<boolean> => {
     const target = projects.find((p) => p.id === projectId);
     if (!target) return false;
-    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, humanApprovalNote: note } : p)));
+    setProjects((prev) =>
+      prev.map((p) => (p.id === projectId ? { ...p, humanApprovalNote: note } : p)),
+    );
     pushAudit('Đề tài QĐ 402', target.code, 'Yêu cầu bổ sung Mẫu TMP-04 (Sandbox).', note);
     showToast(`[Sandbox] Đã ghi nhận yêu cầu bổ sung (TMP-04) cho ${target.code}.`);
+    return true;
+  };
+
+  const handleRequestExtension = async (
+    projectId: string,
+    requestedDeadlineDate: string,
+    reason: string,
+  ): Promise<boolean> => {
+    const target = projects.find((p) => p.id === projectId);
+    if (!target) return false;
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === projectId
+          ? {
+              ...p,
+              extensionRequestedDate: requestedDeadlineDate,
+              extensionReason: reason,
+              extensionStatus: 'PENDING',
+            }
+          : p,
+      ),
+    );
+    pushAudit(
+      'Đề tài QĐ 402',
+      target.code,
+      `Đề nghị gia hạn đến ${requestedDeadlineDate}`,
+      reason,
+    );
+    showToast(`[Sandbox] Đã gửi đề nghị gia hạn cho ${target.code}.`);
+    return true;
+  };
+
+  const handleDecideExtension = async (
+    projectId: string,
+    approve: boolean,
+    note?: string,
+  ): Promise<boolean> => {
+    const target = projects.find((p) => p.id === projectId);
+    if (!target) return false;
+    setProjects((prev) =>
+      prev.map((p) => {
+        if (p.id !== projectId) return p;
+        const newDeadline =
+          approve && p.extensionRequestedDate ? p.extensionRequestedDate : p.deadlineDate;
+        const daysLeft = Math.round(
+          (new Date(`${newDeadline}T00:00:00`).getTime() - Date.now()) / 86_400_000,
+        );
+        return {
+          ...p,
+          deadlineDate: newDeadline,
+          daysUntilDeadline: daysLeft,
+          extensionStatus: approve ? 'APPROVED' : 'REJECTED',
+          extensionCount: approve ? (p.extensionCount ?? 0) + 1 : (p.extensionCount ?? 0),
+          humanApprovalNote:
+            note || (approve ? `Đã duyệt gia hạn đến ${newDeadline}.` : 'Từ chối gia hạn.'),
+        };
+      }),
+    );
+    pushAudit(
+      'Đề tài QĐ 402',
+      target.code,
+      approve ? 'Phê duyệt gia hạn đề tài' : 'Từ chối đề nghị gia hạn',
+      note || (approve ? 'Đã cập nhật hạn mốc mới' : 'Giữ nguyên hạn mốc hiện tại'),
+    );
+    showToast(
+      approve
+        ? `[Sandbox] Đã duyệt gia hạn cho ${target.code}.`
+        : `[Sandbox] Đã từ chối gia hạn cho ${target.code}.`,
+    );
     return true;
   };
 
@@ -633,13 +1046,21 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
       assignedReviewers: [],
       linkedProjectCode: prj.code,
       syncedToProject: false,
+      reviewRound: 1,
     };
     setManuscripts((prev) => [createdMs, ...prev]);
     setProjects((prev) =>
-      prev.map((p) => (p.id === projectId ? { ...p, linkedManuscriptId: msId, eligibleForJournalSync: false } : p)),
+      prev.map((p) =>
+        p.id === projectId ? { ...p, linkedManuscriptId: msId, eligibleForJournalSync: false } : p,
+      ),
     );
     setSelectedManuscriptId(msId);
-    pushAudit('Tạp chí 12 bước', `${prj.code} -> ${msCode}`, 'Liên thông Chiều 1 (Sandbox).', `Tạo bản thảo ${msCode} ở Bước 1`);
+    pushAudit(
+      'Tạp chí 12 bước',
+      `${prj.code} -> ${msCode}`,
+      'Liên thông Chiều 1 (Sandbox).',
+      `Tạo bản thảo ${msCode} ở Bước 1`,
+    );
     showToast(`[Sandbox] Liên thông Chiều 1 thành công: ${prj.code} -> ${msCode}.`);
     return true;
   };
@@ -673,6 +1094,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
       rawManuscriptText: payload.rawManuscriptText || `Bản thảo Sandbox ${code}: ${payload.titleVi}`,
       assignedReviewers: [],
       syncedToProject: false,
+      reviewRound: 1,
     };
     setManuscripts((prev) => [created, ...prev]);
     setSelectedManuscriptId(id);
@@ -683,28 +1105,76 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 
   const handleUpdateManuscript = async (
     id: string,
-    payload: { titleEn?: string; rawManuscriptText?: string },
+    payload: {
+      titleVi?: string;
+      titleEn?: string;
+      authors?: string;
+      affiliation?: string;
+      field?: string;
+      abstractVi?: string;
+      similarityPercent?: number;
+      rawManuscriptText?: string;
+      authorRevisionResponse?: string;
+    },
   ): Promise<boolean> => {
+    const target = manuscripts.find((m) => m.id === id);
+    const shouldAutoAdvance = Boolean(
+      target && target.step === 8 && payload.authorRevisionResponse?.trim(),
+    );
     setManuscripts((prev) =>
       prev.map((m) =>
         m.id === id
           ? {
               ...m,
+              titleVi: payload.titleVi ?? m.titleVi,
               titleEn: payload.titleEn ?? m.titleEn,
+              authors: payload.authors ?? m.authors,
+              affiliation: payload.affiliation ?? m.affiliation,
+              field: payload.field ?? m.field,
+              abstractVi: payload.abstractVi ?? m.abstractVi,
+              similarityPercent:
+                payload.similarityPercent !== undefined
+                  ? payload.similarityPercent
+                  : m.similarityPercent,
               rawManuscriptText: payload.rawManuscriptText ?? m.rawManuscriptText,
+              authorRevisionResponse: payload.authorRevisionResponse ?? m.authorRevisionResponse,
+              step: shouldAutoAdvance ? 9 : m.step,
             }
           : m,
       ),
     );
-    showToast('[Sandbox] Đã lưu chỉnh sửa bản thảo.');
+    if (shouldAutoAdvance && target) {
+      pushAudit(
+        'Tạp chí 12 bước',
+        target.code,
+        'Tác giả nộp bản chỉnh sửa & giải trình (Bước 8 → 9)',
+        payload.authorRevisionResponse!.slice(0, 120),
+      );
+      showToast(`[Sandbox] Đã gửi giải trình chỉnh sửa — ${target.code} chuyển sang Bước 9.`);
+    } else {
+      showToast('[Sandbox] Đã lưu chỉnh sửa bản thảo.');
+    }
     return true;
   };
 
-  const handleUpdateJournalStep = async (id: string, nextStep: JournalStepIndex): Promise<boolean> => {
+  const handleUpdateJournalStep = async (
+    id: string,
+    nextStep: JournalStepIndex,
+  ): Promise<boolean> => {
     const target = manuscripts.find((m) => m.id === id);
     if (!target || target.step === 12) return false;
-    setManuscripts((prev) => prev.map((m) => (m.id === id ? { ...m, step: nextStep, daysInCurrentStep: 0 } : m)));
-    pushAudit('Tạp chí 12 bước', target.code, `Chuyển sang Bước ${nextStep} (Sandbox).`, `Xác nhận Bước ${nextStep}`);
+    setManuscripts((prev) =>
+      prev.map((m) => (m.id === id ? { ...m, step: nextStep, daysInCurrentStep: 0 } : m)),
+    );
+    if (nextStep === 12) {
+      releaseReviewersForManuscript(target.assignedReviewers);
+    }
+    pushAudit(
+      'Tạp chí 12 bước',
+      target.code,
+      `Chuyển sang Bước ${nextStep} (Sandbox).`,
+      `Xác nhận Bước ${nextStep}`,
+    );
     showToast(`[Sandbox] Đã chuyển ${target.code} sang Bước ${nextStep}.`);
     return true;
   };
@@ -736,9 +1206,76 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           : m,
       ),
     );
-    setReviewers((prev) => prev.map((r) => (r.id === reviewerId ? { ...r, activeReviews: r.activeReviews + 1 } : r)));
+    setReviewers((prev) =>
+      prev.map((r) => (r.id === reviewerId ? { ...r, activeReviews: r.activeReviews + 1 } : r)),
+    );
     pushAudit('Tạp chí 12 bước', ms.code, `Kiểm tra COI (${coi.level})`, `Đã mời phản biện: ${label}`);
     showToast(`[Sandbox] Đã phân công ${rev.name} phản biện ${ms.code}.`);
+    return true;
+  };
+
+  const handleUnassignReviewer = async (
+    manuscriptId: string,
+    reviewerId: string,
+  ): Promise<boolean> => {
+    const ms = manuscripts.find((m) => m.id === manuscriptId);
+    const rev = reviewers.find((r) => r.id === reviewerId);
+    if (!ms || !rev) return false;
+    setManuscripts((prev) =>
+      prev.map((m) =>
+        m.id === manuscriptId
+          ? {
+              ...m,
+              assignedReviewers: m.assignedReviewers.filter(
+                (lbl) => !lbl.toLowerCase().includes(rev.name.toLowerCase()),
+              ),
+            }
+          : m,
+      ),
+    );
+    setReviewers((prev) =>
+      prev.map((r) =>
+        r.id === reviewerId ? { ...r, activeReviews: Math.max(0, r.activeReviews - 1) } : r,
+      ),
+    );
+    pushAudit('Tạp chí 12 bước', ms.code, 'Gỡ phân công phản biện', `Gỡ ${rev.name}`);
+    showToast(`[Sandbox] Đã gỡ ${rev.name} khỏi ${ms.code}.`);
+    return true;
+  };
+
+  const handleSaveReviewSynthesis = async (
+    manuscriptId: string,
+    payload: { recommendation: string; blindedSummary: string; startNextRound?: boolean },
+  ): Promise<boolean> => {
+    const ms = manuscripts.find((m) => m.id === manuscriptId);
+    if (!ms) return false;
+    let scrubbed = payload.blindedSummary;
+    for (const r of reviewers) {
+      if (r.name) {
+        const escaped = r.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        scrubbed = scrubbed.replace(new RegExp(escaped, 'gi'), '[Phản biện ẩn danh]');
+      }
+    }
+    const nextRound = payload.startNextRound ? (ms.reviewRound ?? 1) + 1 : (ms.reviewRound ?? 1);
+    setManuscripts((prev) =>
+      prev.map((m) =>
+        m.id === manuscriptId
+          ? {
+              ...m,
+              reviewRound: nextRound,
+              reviewRecommendation: payload.recommendation,
+              blindedReviewSummary: scrubbed,
+            }
+          : m,
+      ),
+    );
+    pushAudit(
+      'Tạp chí 12 bước',
+      ms.code,
+      `Lưu tổng hợp phản biện Vòng R${nextRound}`,
+      `Khuyến nghị: ${payload.recommendation}`,
+    );
+    showToast(`[Sandbox] Đã lưu phiếu tổng hợp phản biện ẩn danh (Vòng R${nextRound}).`);
     return true;
   };
 
@@ -750,6 +1287,9 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   ): Promise<boolean> => {
     const ms = manuscripts.find((m) => m.id === manuscriptId);
     if (!ms) return false;
+    if (ms.step < 12) {
+      releaseReviewersForManuscript(ms.assignedReviewers);
+    }
     setManuscripts((prev) =>
       prev.map((m) =>
         m.id === manuscriptId
@@ -766,35 +1306,50 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                 stage: 'Lưu trữ',
                 publishedDoi: doi,
                 publishedCitation: `${ms.correspondingAuthor} (${year}), Tạp chí KH ĐH Trưng Vương, ${volumeIssue}.`,
-                checklist: p.checklist.map((c) => (c.id === 'c6' ? { ...c, status: 'Đạt', note: `Đã đồng bộ DOI ${doi}.` } : c)),
+                checklist: p.checklist.map((c) =>
+                  c.id === 'c7' ? { ...c, status: 'Đạt', note: `Đã đồng bộ DOI ${doi}.` } : c,
+                ),
               }
             : p,
         ),
       );
     }
-    const newOut: ResearchOutputRecord = {
-      id: nextId(),
-      lecturerName: ms.correspondingAuthor,
-      lecturerCode: 'GV-TVU-SB',
-      unit: ms.affiliation.split(',')[0].trim(),
-      title: ms.titleVi,
-      category: 'Bài báo Tạp chí KH ĐH Trưng Vương',
-      baseHours: 180,
-      totalAuthors: Math.max(1, ms.authors.split(/[,;]|\s+và\s+|\s+&\s+/i).length),
-      role: 'Tác giả chính / Chủ nhiệm',
-      convertedHours: calculateQD287Hours(
-        'Bài báo Tạp chí KH ĐH Trưng Vương',
-        Math.max(1, ms.authors.split(/[,;]|\s+và\s+|\s+&\s+/i).length),
-        'Tác giả chính / Chủ nhiệm',
-      ),
-      year,
-      evidenceCode: `DOI: ${doi}`,
-      hemisSheet: 'BBKH',
-      sourceOrigin: 'Liên thông Tạp chí (Chiều 2)',
-      status: 'Chờ thẩm định',
-    };
-    setOutputs((prev) => [newOut, ...prev]);
-    pushAudit('Tạp chí 12 bước', ms.code, `Cấp DOI ${doi} & đồng bộ Chiều 2 (Sandbox).`, 'Lưu trữ đề tài & tạo dòng HEMIS BBKH');
+    const evidence = `DOI: ${doi}`;
+    setOutputs((prev) => {
+      if (prev.some((o) => o.evidenceCode === evidence)) return prev;
+      const authorCount = Math.max(1, ms.authors.split(/[,;]|\s+và\s+|\s+&\s+/i).length);
+      return [
+        {
+          id: nextId(),
+          lecturerName: ms.correspondingAuthor,
+          lecturerCode: 'GV-TVU-SB',
+          ownerUsername: ms.ownerUsername,
+          unit: ms.affiliation.split(',')[0].trim(),
+          title: ms.titleVi,
+          category: 'Bài báo Tạp chí KH ĐH Trưng Vương',
+          baseHours: 180,
+          totalAuthors: authorCount,
+          role: 'Tác giả chính / Chủ nhiệm',
+          convertedHours: calculateQD287Hours(
+            'Bài báo Tạp chí KH ĐH Trưng Vương',
+            authorCount,
+            'Tác giả chính / Chủ nhiệm',
+          ),
+          year,
+          evidenceCode: evidence,
+          hemisSheet: 'BBKH',
+          sourceOrigin: 'Liên thông Tạp chí (Chiều 2)',
+          status: 'Chờ thẩm định',
+        },
+        ...prev,
+      ];
+    });
+    pushAudit(
+      'Tạp chí 12 bước',
+      ms.code,
+      `Cấp DOI ${doi} & đồng bộ Chiều 2 (Sandbox).`,
+      'Lưu trữ đề tài & tạo dòng HEMIS BBKH',
+    );
     showToast(`[Sandbox] Đã cấp DOI ${doi} và đồng bộ Chiều 2 thành công.`);
     return true;
   };
@@ -815,13 +1370,15 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     const baseHours = QD287_BASE_HOURS[cat] ?? 180;
     const convertedHours = calculateQD287Hours(cat, payload.totalAuthors, role, baseHours);
     const hemisSheet: 'NV' | 'BBKH' =
-      cat === 'Đề tài KH&CN cấp Trường (Nghiệm thu)' || cat === 'Sáng kiến cải tiến kỹ thuật / Quản lý'
+      cat === 'Đề tài KH&CN cấp Trường (Nghiệm thu)' ||
+      cat === 'Sáng kiến cải tiến kỹ thuật / Quản lý'
         ? 'NV'
         : 'BBKH';
     const created: ResearchOutputRecord = {
       id: nextId(),
       lecturerName: payload.lecturerName,
       lecturerCode: payload.lecturerCode || 'GV-TVU-SB',
+      ownerUsername: activeAccount.username,
       unit: payload.unit,
       title: payload.title,
       category: cat,
@@ -840,9 +1397,69 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     return true;
   };
 
+  const handleUpdateOutput = async (
+    id: string,
+    payload: {
+      title?: string;
+      category?: string;
+      totalAuthors?: number;
+      role?: string;
+      year?: number;
+      evidenceCode?: string;
+    },
+  ): Promise<boolean> => {
+    setOutputs((prev) =>
+      prev.map((o) => {
+        if (o.id !== id) return o;
+        const cat = (payload.category as ProductCategoryQD287 | undefined) ?? o.category;
+        const role = (payload.role as ResearchOutputRecord['role'] | undefined) ?? o.role;
+        const totalAuthors = payload.totalAuthors ?? o.totalAuthors;
+        const baseHours = QD287_BASE_HOURS[cat] ?? o.baseHours;
+        const convertedHours = calculateQD287Hours(cat, totalAuthors, role, baseHours);
+        const hemisSheet: 'NV' | 'BBKH' =
+          cat === 'Đề tài KH&CN cấp Trường (Nghiệm thu)' ||
+          cat === 'Sáng kiến cải tiến kỹ thuật / Quản lý'
+            ? 'NV'
+            : 'BBKH';
+        return {
+          ...o,
+          title: payload.title ?? o.title,
+          category: cat,
+          role,
+          totalAuthors,
+          baseHours,
+          convertedHours,
+          year: payload.year ?? o.year,
+          evidenceCode: payload.evidenceCode ?? o.evidenceCode,
+          hemisSheet,
+          status: o.status === 'Yêu cầu bổ sung' ? 'Chờ thẩm định' : o.status,
+          reviewNote: o.status === 'Yêu cầu bổ sung' ? undefined : o.reviewNote,
+        };
+      }),
+    );
+    showToast('[Sandbox] Đã cập nhật sản phẩm QĐ 287.');
+    return true;
+  };
+
   const handleApproveOutput = async (id: string): Promise<boolean> => {
-    setOutputs((prev) => prev.map((o) => (o.id === id ? { ...o, status: 'Đã thẩm định' } : o)));
+    setOutputs((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, status: 'Đã thẩm định', reviewNote: undefined } : o)),
+    );
     showToast('[Sandbox] Đã thẩm định đạt sản phẩm QĐ 287.');
+    return true;
+  };
+
+  const handleRejectOutput = async (id: string, reason: string): Promise<boolean> => {
+    setOutputs((prev) =>
+      prev.map((o) => (o.id === id ? { ...o, status: 'Yêu cầu bổ sung', reviewNote: reason } : o)),
+    );
+    showToast('[Sandbox] Đã gửi yêu cầu bổ sung minh chứng QĐ 287.');
+    return true;
+  };
+
+  const handleDeleteOutput = async (id: string): Promise<boolean> => {
+    setOutputs((prev) => prev.filter((o) => o.id !== id));
+    showToast('[Sandbox] Đã xóa sản phẩm QĐ 287.');
     return true;
   };
 
@@ -850,7 +1467,12 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     setAiProposals((prev) =>
       prev.map((p) =>
         p.id === proposalId
-          ? { ...p, status: 'CONFIRMED', decidedBy: activeAccount.username, decidedAt: new Date().toISOString() }
+          ? {
+              ...p,
+              status: 'CONFIRMED',
+              decidedBy: activeAccount.username,
+              decidedAt: new Date().toISOString(),
+            }
           : p,
       ),
     );
@@ -862,7 +1484,12 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     setAiProposals((prev) =>
       prev.map((p) =>
         p.id === proposalId
-          ? { ...p, status: 'REJECTED', decidedBy: activeAccount.username, decidedAt: new Date().toISOString() }
+          ? {
+              ...p,
+              status: 'REJECTED',
+              decidedBy: activeAccount.username,
+              decidedAt: new Date().toISOString(),
+            }
           : p,
       ),
     );
@@ -871,167 +1498,193 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   };
 
   const visibleNavItems = NAV_ITEMS.filter((item) => activeAccount.allowedNavs.includes(item.id));
-  const currentNavMeta = visibleNavItems.find((n) => n.id === activeNav) ?? visibleNavItems[0] ?? NAV_ITEMS[0];
+  const currentNavMeta =
+    visibleNavItems.find((n) => n.id === activeNav) ?? visibleNavItems[0] ?? NAV_ITEMS[0];
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen flex bg-[var(--g-main)] text-[var(--ink)]">
+      <a href="#workspace-main" className="skip-link">
+        Chuyển đến nội dung chính
+      </a>
+
       {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden" onClick={() => setMobileMenuOpen(false)} />
+        <div
+          className="fixed inset-0 z-40 bg-[#171715]/35 lg:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
+        />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[244px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
           mobileMenuOpen ? 'flex translate-x-0' : 'hidden -translate-x-full'
         }`}
       >
-        <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-md bg-amber-600 text-white flex items-center justify-center shrink-0">
-              <FlaskConical className="w-4 h-4" />
-            </div>
-            <div className="min-w-0">
-              <div className="text-[13px] font-bold text-slate-900 leading-tight truncate">TVU Sandbox</div>
-              <div className="text-[11px] text-amber-700 font-medium truncate">Môi trường Demo cô lập</div>
+        <div className="h-14 px-5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2 min-w-0">
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+              className="shrink-0 text-[var(--ink)]"
+            >
+              <path d="M3.5 6.5C3.5 5.67 4.17 5 5 5h6.5v14H5c-.83 0-1.5-.67-1.5-1.5v-11Z" />
+              <path d="M20.5 6.5C20.5 5.67 19.83 5 19 5h-6.5v14H19c.83 0 1.5-.67 1.5-1.5v-11Z" />
+            </svg>
+            <div className="truncate text-[14px]">
+              <span className="font-medium text-[var(--ink)]">TVU</span>
+              <span className="font-mono text-[13px] text-[var(--muted)]"> · Thử nghiệm</span>
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="p-1.5 text-slate-500 hover:text-slate-900 lg:hidden"
+            className="w-10 h-10 -mr-2 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] lg:hidden cursor-pointer"
             aria-label="Đóng thanh điều hướng"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Điều hướng Sandbox">
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Điều hướng trải nghiệm">
           {visibleNavItems.map((item) => {
-            const Icon = item.icon;
             const active = activeNav === item.id;
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setActiveNav(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
-                  active ? 'bg-[#1E3A8A] text-white font-semibold' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                className={`relative w-full min-h-[40px] flex items-center px-3.5 rounded-[6px] text-[14px] text-left cursor-pointer ${
+                  active
+                    ? 'bg-white border border-[var(--line)] text-[var(--ink)] font-medium before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-[var(--action)]'
+                    : 'border border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[#EAE8E1]/60'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
                 <span className="truncate">{item.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 space-y-2 bg-amber-50/40">
-          <div className="px-2 py-1">
-            <div className="text-xs font-semibold text-slate-900 truncate">{activeAccount.fullName}</div>
-            <div className="text-[11px] text-slate-500 truncate">{activeAccount.roleLabel}</div>
+        <div className="px-5 py-4 border-t border-[var(--line)] space-y-3 shrink-0">
+          <div className="min-w-0">
+            <div className="text-[14px] font-medium text-[var(--ink)] truncate">
+              {activeAccount.fullName}
+            </div>
+            <div className="text-[13px] text-[var(--muted)] truncate">{activeAccount.roleLabel}</div>
           </div>
 
-          <div className="space-y-1 pt-1.5 border-t border-amber-200/70">
-            <div className="px-2 text-[10px] font-semibold uppercase tracking-wide text-amber-800">
-              Đổi vai trò Sandbox (4 vai trò)
-            </div>
-            {SANDBOX_ACCOUNTS.map((acc) => {
-              const selected = acc.role === activeAccount.role;
-              return (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => switchSandboxRole(acc.role)}
-                  className={`w-full text-left px-2.5 py-1.5 rounded-md text-xs transition-colors flex items-center justify-between gap-1 ${
-                    selected
-                      ? 'bg-[#1E3A8A]/10 text-[#1E3A8A] font-semibold'
-                      : 'text-slate-600 hover:bg-white hover:text-slate-900'
-                  }`}
-                >
-                  <span className="truncate">{acc.roleLabel}</span>
-                  {selected && <span className="w-1.5 h-1.5 rounded-full bg-[#1E3A8A] shrink-0" />}
-                </button>
-              );
-            })}
+          <div>
+            <label htmlFor="sb-role-select" className="block text-[13px] font-medium text-[var(--muted)] mb-1">
+              Vai trò trải nghiệm
+            </label>
+            <select
+              id="sb-role-select"
+              value={activeAccount.role}
+              onChange={(e) => switchSandboxRole(e.target.value as UserRoleKey)}
+              className="field-input min-h-[36px] py-1.5 text-[13px]"
+            >
+              {SANDBOX_ACCOUNTS.map((acc) => (
+                <option key={acc.id} value={acc.role}>
+                  {acc.roleLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-3 text-[13px]">
+            <button
+              type="button"
+              onClick={handleResetSandbox}
+              className="link-draw text-[var(--ink)]"
+            >
+              Đặt lại dữ liệu
+            </button>
+            <span className="text-[var(--muted)]" aria-hidden="true">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={onExit}
+              className="link-draw text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              Thoát
+            </button>
           </div>
         </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <div className="bg-amber-50 border-b border-amber-200 px-4 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-900">
-          <div className="flex items-center gap-2 min-w-0">
-            <FlaskConical className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-            <span className="font-semibold">CHẾ ĐỘ SANDBOX DEMO:</span>
-            <span className="truncate text-amber-800">
-              Dữ liệu chạy hoàn toàn cục bộ trong bộ nhớ trình duyệt — không ghi vào CSDL thật.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={handleResetSandbox}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-amber-300 text-amber-900 hover:bg-amber-100 font-medium shrink-0"
-          >
-            <RotateCcw className="w-3 h-3" />
-            <span>Đặt lại dữ liệu</span>
-          </button>
-        </div>
-
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="p-2 -ml-2 text-slate-600 hover:text-slate-900 lg:hidden"
-              aria-label="Mở thanh điều hướng"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <div className="text-[11px] text-slate-500 truncate">{currentNavMeta.breadcrumb}</div>
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">{currentNavMeta.label}</h1>
+        <header className="h-14 border-b border-[var(--line)] bg-[var(--g-main)] shrink-0">
+          <div className="wrap-page h-full flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="w-11 h-11 -ml-2.5 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] lg:hidden cursor-pointer shrink-0"
+                aria-label="Mở thanh điều hướng"
+                aria-expanded={mobileMenuOpen}
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <span className="text-[13px] text-[var(--muted)] truncate">
+                {currentNavMeta.breadcrumb}
+              </span>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setDemoTourActive(true);
-                applyDemoStep(0);
-              }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#1E3A8A] rounded-lg hover:bg-[#172D6B] transition-colors whitespace-nowrap"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>{demoTourActive ? 'Chạy lại Demo 9 bước' : 'Demo 9 bước'}</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="inline-flex items-center gap-2 min-h-[36px] px-3 rounded-[6px] bg-white border border-[var(--line-strong)] text-[13px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                title="Tìm nhanh (Ctrl+K)"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <kbd className="hidden md:inline font-mono text-[13px] text-[var(--ink)]">Ctrl K</kbd>
+              </button>
 
-            <button
-              type="button"
-              onClick={onExit}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Thoát Sandbox</span>
-            </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDemoTourActive(true);
+                  applyDemoStep(0);
+                }}
+                className="btn-secondary btn-sm min-h-[36px]"
+              >
+                {demoTourActive ? 'Chạy lại 9 bước' : 'Hướng dẫn 9 bước'}
+              </button>
+            </div>
           </div>
         </header>
 
         {toastMessage && (
-          <div
-            role="status"
-            className="mx-4 sm:mx-6 mt-4 px-4 py-2.5 bg-slate-900 text-white text-xs font-medium rounded-lg flex items-center justify-between gap-3"
-          >
-            <span>{toastMessage}</span>
-            <button type="button" onClick={() => setToastMessage(null)} className="text-slate-300 hover:text-white shrink-0">
-              Đóng
-            </button>
+          <div className="wrap-page pt-4">
+            <div
+              role="status"
+              className="px-4 py-2.5 bg-[#171715] text-[#F4F3EF] text-[14px] rounded-[6px] flex items-center justify-between gap-3"
+            >
+              <span>{toastMessage}</span>
+              <button
+                type="button"
+                onClick={() => setToastMessage(null)}
+                className="text-[13px] text-[#EAE8E1]/80 hover:text-white shrink-0 cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto space-y-6">
+        <main id="workspace-main" className="flex-1 wrap-page py-6 sm:py-8 space-y-6">
           {activeNav === 'dashboard' && (
             <ExecutiveDashboardView
               activeAccount={activeAccount}
@@ -1056,12 +1709,20 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               onUpdateChecklistItem={handleUpdateChecklistItem}
               onAdvanceStage={handleAdvanceProjectStage}
               onRequestRevision={handleRequestProjectRevision}
+              onRequestExtension={handleRequestExtension}
+              onDecideExtension={handleDecideExtension}
               onSyncToJournal={handleSyncProjectToJournal}
               onRejectProject={async (projectId, reason) => {
                 setProjects((prev) =>
                   prev.map((p) =>
                     p.id === projectId
-                      ? { ...p, lifecycleStatus: 'REJECTED', lifecycleStatusLabel: 'Từ chối / Không đạt', closureReason: reason, eligibleForJournalSync: false }
+                      ? {
+                          ...p,
+                          lifecycleStatus: 'REJECTED',
+                          lifecycleStatusLabel: 'Từ chối / Không đạt',
+                          closureReason: reason,
+                          eligibleForJournalSync: false,
+                        }
                       : p,
                   ),
                 );
@@ -1072,7 +1733,13 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                 setProjects((prev) =>
                   prev.map((p) =>
                     p.id === projectId
-                      ? { ...p, lifecycleStatus: 'WITHDRAWN', lifecycleStatusLabel: 'Đã rút hồ sơ', closureReason: reason, eligibleForJournalSync: false }
+                      ? {
+                          ...p,
+                          lifecycleStatus: 'WITHDRAWN',
+                          lifecycleStatusLabel: 'Đã rút hồ sơ',
+                          closureReason: reason,
+                          eligibleForJournalSync: false,
+                        }
                       : p,
                   ),
                 );
@@ -1099,12 +1766,21 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               onUpdateManuscript={handleUpdateManuscript}
               onUpdateStep={handleUpdateJournalStep}
               onAssignReviewer={handleAssignReviewer}
+              onUnassignReviewer={handleUnassignReviewer}
+              onSaveReviewSynthesis={handleSaveReviewSynthesis}
               onSyncDoiToProject={handleSyncDoiToProject}
               onRejectManuscript={async (manuscriptId, reason) => {
+                const ms = manuscripts.find((m) => m.id === manuscriptId);
+                if (ms) releaseReviewersForManuscript(ms.assignedReviewers);
                 setManuscripts((prev) =>
                   prev.map((m) =>
                     m.id === manuscriptId
-                      ? { ...m, lifecycleStatus: 'REJECTED', lifecycleStatusLabel: 'Từ chối / Không đạt', closureReason: reason }
+                      ? {
+                          ...m,
+                          lifecycleStatus: 'REJECTED',
+                          lifecycleStatusLabel: 'Từ chối / Không đạt',
+                          closureReason: reason,
+                        }
                       : m,
                   ),
                 );
@@ -1112,10 +1788,17 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                 return true;
               }}
               onWithdrawManuscript={async (manuscriptId, reason) => {
+                const ms = manuscripts.find((m) => m.id === manuscriptId);
+                if (ms) releaseReviewersForManuscript(ms.assignedReviewers);
                 setManuscripts((prev) =>
                   prev.map((m) =>
                     m.id === manuscriptId
-                      ? { ...m, lifecycleStatus: 'WITHDRAWN', lifecycleStatusLabel: 'Đã rút hồ sơ', closureReason: reason }
+                      ? {
+                          ...m,
+                          lifecycleStatus: 'WITHDRAWN',
+                          lifecycleStatusLabel: 'Đã rút hồ sơ',
+                          closureReason: reason,
+                        }
                       : m,
                   ),
                 );
@@ -1140,6 +1823,31 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                 showToast(`[Sandbox] Đã thêm chuyên gia "${payload.name}".`);
                 return true;
               }}
+              onUpdateReviewer={async (reviewerId, payload) => {
+                setReviewers((prev) =>
+                  prev.map((r) =>
+                    r.id === reviewerId
+                      ? {
+                          ...r,
+                          name: payload.name,
+                          academicTitle: payload.academicTitle,
+                          affiliation: payload.affiliation,
+                          isInternalTVU: payload.internalTvu,
+                          unit: payload.unit,
+                          narrowSpecialties: payload.narrowSpecialties,
+                          keywords: payload.keywords,
+                        }
+                      : r,
+                  ),
+                );
+                showToast(`[Sandbox] Đã cập nhật chuyên gia "${payload.name}".`);
+                return true;
+              }}
+              onDeleteReviewer={async (reviewerId) => {
+                setReviewers((prev) => prev.filter((r) => r.id !== reviewerId));
+                showToast('[Sandbox] Đã xóa chuyên gia khỏi danh mục.');
+                return true;
+              }}
               onConfirmProposal={handleConfirmProposal}
               onRejectProposal={handleRejectProposal}
             />
@@ -1150,7 +1858,10 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               activeAccount={activeAccount}
               outputs={visibleOutputs}
               onAddOutput={handleAddOutput}
+              onUpdateOutput={handleUpdateOutput}
               onApproveOutput={handleApproveOutput}
+              onRejectOutput={handleRejectOutput}
+              onDeleteOutput={handleDeleteOutput}
             />
           )}
 
@@ -1168,6 +1879,57 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
             />
           )}
 
+          {activeNav === 'admin_console' && (
+            <AdminConsoleView
+              activeAccount={activeAccount}
+              reviewers={reviewers}
+              onCreateReviewer={async (payload) => {
+                setReviewers((prev) => [
+                  ...prev,
+                  {
+                    id: nextId(),
+                    name: payload.name,
+                    academicTitle: payload.academicTitle,
+                    affiliation: payload.affiliation,
+                    isInternalTVU: payload.internalTvu,
+                    unit: payload.unit,
+                    narrowSpecialties: payload.narrowSpecialties,
+                    keywords: payload.keywords,
+                    activeReviews: 0,
+                  },
+                ]);
+                showToast(`[Sandbox] Đã thêm chuyên gia "${payload.name}".`);
+                return true;
+              }}
+              onUpdateReviewer={async (reviewerId, payload) => {
+                setReviewers((prev) =>
+                  prev.map((r) =>
+                    r.id === reviewerId
+                      ? {
+                          ...r,
+                          name: payload.name,
+                          academicTitle: payload.academicTitle,
+                          affiliation: payload.affiliation,
+                          isInternalTVU: payload.internalTvu,
+                          unit: payload.unit,
+                          narrowSpecialties: payload.narrowSpecialties,
+                          keywords: payload.keywords,
+                        }
+                      : r,
+                  ),
+                );
+                showToast(`[Sandbox] Đã cập nhật chuyên gia "${payload.name}".`);
+                return true;
+              }}
+              onDeleteReviewer={async (reviewerId) => {
+                setReviewers((prev) => prev.filter((r) => r.id !== reviewerId));
+                showToast('[Sandbox] Đã xóa chuyên gia khỏi danh mục.');
+                return true;
+              }}
+              onNotify={showToast}
+            />
+          )}
+
           {activeNav === 'user_guide' && (
             <UserGuideView activeAccount={activeAccount} onNavigate={setActiveNav} />
           )}
@@ -1175,12 +1937,26 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
           {demoTourActive && <div className="h-36 shrink-0" aria-hidden="true" />}
         </main>
 
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          allowedNavs={activeAccount.allowedNavs}
+          projects={visibleProjects}
+          manuscripts={visibleManuscripts}
+          outputs={visibleOutputs}
+          onNavigate={setActiveNav}
+          onSelectProject={setSelectedProjectId}
+          onSelectManuscript={setSelectedManuscriptId}
+        />
+
         {demoTourActive && (
           <SandboxDemoBar
             steps={SANDBOX_DEMO_STEPS}
             currentIndex={demoStepIdx}
             onPrev={() => applyDemoStep(Math.max(0, demoStepIdx - 1))}
-            onNext={() => applyDemoStep(Math.min(SANDBOX_DEMO_STEPS.length - 1, demoStepIdx + 1))}
+            onNext={() =>
+              applyDemoStep(Math.min(SANDBOX_DEMO_STEPS.length - 1, demoStepIdx + 1))
+            }
             onExit={() => setDemoTourActive(false)}
           />
         )}

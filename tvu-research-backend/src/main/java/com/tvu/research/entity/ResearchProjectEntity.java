@@ -86,6 +86,34 @@ public class ResearchProjectEntity extends BaseAuditEntity {
     @Column(name = "closure_reason", length = 1000)
     private String closureReason;
 
+    @Column(name = "extension_requested_date")
+    private LocalDate extensionRequestedDate;
+
+    @Column(name = "extension_reason", length = 1000)
+    private String extensionReason;
+
+    @Column(name = "extension_status", length = 24)
+    @Builder.Default
+    private String extensionStatus = "NONE";
+
+    @Column(name = "extension_count")
+    @Builder.Default
+    private Integer extensionCount = 0;
+
+    @Column(name = "acceptance_grade", length = 32)
+    private String acceptanceGrade;
+
+    @Column(name = "council_decision_code", length = 80)
+    private String councilDecisionCode;
+
+    public int effectiveExtensionCount() {
+        return extensionCount == null || extensionCount < 0 ? 0 : extensionCount;
+    }
+
+    public String effectiveExtensionStatus() {
+        return extensionStatus == null || extensionStatus.isBlank() ? "NONE" : extensionStatus;
+    }
+
     public RecordLifecycleStatus effectiveLifecycleStatus() {
         return lifecycleStatus == null ? RecordLifecycleStatus.ACTIVE : lifecycleStatus;
     }

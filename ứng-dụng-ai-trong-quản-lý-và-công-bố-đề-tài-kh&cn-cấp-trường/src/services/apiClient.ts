@@ -132,6 +132,12 @@ function mapProject(raw: Record<string, unknown>): ResearchProject {
     lifecycleStatus: (raw.lifecycleStatus as RecordLifecycleStatus | undefined) ?? 'ACTIVE',
     lifecycleStatusLabel: raw.lifecycleStatusLabel ? String(raw.lifecycleStatusLabel) : 'Đang xử lý',
     closureReason: raw.closureReason ? String(raw.closureReason) : undefined,
+    extensionRequestedDate: raw.extensionRequestedDate ? String(raw.extensionRequestedDate) : undefined,
+    extensionReason: raw.extensionReason ? String(raw.extensionReason) : undefined,
+    extensionStatus: (raw.extensionStatus as ResearchProject['extensionStatus']) ?? 'NONE',
+    extensionCount: Number(raw.extensionCount ?? 0),
+    acceptanceGrade: raw.acceptanceGrade ? String(raw.acceptanceGrade) : undefined,
+    councilDecisionCode: raw.councilDecisionCode ? String(raw.councilDecisionCode) : undefined,
   };
 }
 
@@ -162,6 +168,10 @@ function mapManuscript(raw: Record<string, unknown>): JournalManuscript {
     lifecycleStatus: (raw.lifecycleStatus as RecordLifecycleStatus | undefined) ?? 'ACTIVE',
     lifecycleStatusLabel: raw.lifecycleStatusLabel ? String(raw.lifecycleStatusLabel) : 'Đang xử lý',
     closureReason: raw.closureReason ? String(raw.closureReason) : undefined,
+    reviewRound: Number(raw.reviewRound ?? 1),
+    reviewRecommendation: raw.reviewRecommendation ? String(raw.reviewRecommendation) : undefined,
+    blindedReviewSummary: raw.blindedReviewSummary ? String(raw.blindedReviewSummary) : undefined,
+    authorRevisionResponse: raw.authorRevisionResponse ? String(raw.authorRevisionResponse) : undefined,
   };
 }
 
@@ -184,6 +194,7 @@ function mapOutput(raw: Record<string, unknown>): ResearchOutputRecord {
     id: String(raw.id),
     lecturerName: String(raw.lecturerName),
     lecturerCode: String(raw.lecturerCode),
+    ownerUsername: raw.ownerUsername ? String(raw.ownerUsername) : undefined,
     unit: String(raw.unit),
     title: String(raw.title),
     category: raw.category as ResearchOutputRecord['category'],
@@ -196,6 +207,56 @@ function mapOutput(raw: Record<string, unknown>): ResearchOutputRecord {
     hemisSheet: raw.hemisSheet as 'NV' | 'BBKH',
     sourceOrigin: raw.sourceOrigin as ResearchOutputRecord['sourceOrigin'],
     status: raw.status as ResearchOutputRecord['status'],
+    reviewNote: raw.reviewNote ? String(raw.reviewNote) : undefined,
+  };
+}
+
+function mapAdminUser(r: Record<string, unknown>): AdminUserRecord {
+  return {
+    id: String(r.id),
+    username: String(r.username),
+    fullName: String(r.fullName),
+    title: String(r.title ?? ''),
+    unit: String(r.unit ?? ''),
+    lecturerCode: String(r.lecturerCode ?? ''),
+    role: String(r.role) as AdminUserRecord['role'],
+    roleLabel: String(r.roleLabel ?? ''),
+    active: Boolean(r.active),
+    tokenVersion: Number(r.tokenVersion ?? 0),
+    createdAt: r.createdAt ? String(r.createdAt) : undefined,
+  };
+}
+
+function mapAttachment(r: Record<string, unknown>): AttachmentRecord {
+  return {
+    id: String(r.id),
+    entityType: String(r.entityType) as AttachmentEntityType,
+    entityId: String(r.entityId),
+    originalFilename: String(r.originalFilename),
+    contentType: String(r.contentType),
+    sizeBytes: Number(r.sizeBytes ?? 0),
+    storageProvider: String(r.storageProvider ?? 'LOCAL'),
+    uploadedBy: String(r.uploadedBy ?? ''),
+    uploadedAt: r.uploadedAt ? String(r.uploadedAt) : undefined,
+  };
+}
+
+function mapAiProposal(r: Record<string, unknown>): AiProposalRecord {
+  return {
+    id: String(r.id),
+    aiRunId: String(r.aiRunId),
+    proposalType: String(r.proposalType),
+    targetModule: String(r.targetModule),
+    targetId: String(r.targetId),
+    targetCode: String(r.targetCode),
+    summary: String(r.summary),
+    payloadJson: String(r.payloadJson ?? '{}'),
+    status: r.status as AiProposalRecord['status'],
+    createdBy: String(r.createdBy),
+    decidedBy: r.decidedBy ? String(r.decidedBy) : undefined,
+    decidedAt: r.decidedAt ? String(r.decidedAt) : undefined,
+    decisionNote: r.decisionNote ? String(r.decisionNote) : undefined,
+    createdAt: String(r.createdAt),
   };
 }
 
@@ -289,6 +350,9 @@ export const apiClient = {
     unit: string;
     field: string;
     budgetMillions: number;
+    startDate?: string;
+    deadlineDate?: string;
+    abstractText?: string;
     rawDossierText?: string;
   }): Promise<ResearchProject> {
     const raw = await apiRequest<Record<string, unknown>>('/api/v1/research-projects', {
@@ -300,7 +364,7 @@ export const apiClient = {
 
   async updateProject(
     projectId: string,
-    payload: { title?: string; field?: string; budgetMillions?: number; rawDossierText?: string },
+    payload: { title?: string; field?: string; budgetMillions?: number; deadlineDate?: string; rawDossierText?: string },
   ): Promise<ResearchProject> {
     const raw = await apiRequest<Record<string, unknown>>(`/api/v1/research-projects/${projectId}`, {
       method: 'PUT',
@@ -325,15 +389,62 @@ export const apiClient = {
     return mapProject(raw);
   },
 
-  async advanceProjectStage(projectId: string, note: string): Promise<ResearchProject> {
+  async advanceProjectStage(
+    projectId: string,
+    note: string,
+    options?: { acceptanceGrade?: string; councilDecisionCode?: string },
+  ): Promise<ResearchProject> {
     const raw = await apiRequest<Record<string, unknown>>(
       `/api/v1/research-projects/${projectId}/advance-stage`,
       {
         method: 'POST',
-        body: JSON.stringify({ note }),
+        body: JSON.stringify({
+          note,
+          acceptanceGrade: options?.acceptanceGrade,
+          councilDecisionCode: options?.councilDecisionCode,
+        }),
       },
     );
     return mapProject(raw);
+  },
+
+  async requestProjectExtension(
+    projectId: string,
+    requestedDeadlineDate: string,
+    reason: string,
+  ): Promise<ResearchProject> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/research-projects/${projectId}/request-extension`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ requestedDeadlineDate, reason }),
+      },
+    );
+    return mapProject(raw);
+  },
+
+  async decideProjectExtension(
+    projectId: string,
+    approve: boolean,
+    note?: string,
+  ): Promise<ResearchProject> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/research-projects/${projectId}/decide-extension`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ approve, note: note || '' }),
+      },
+    );
+    return mapProject(raw);
+  },
+
+  async getProjectTimeline(projectId: string): Promise<HumanDecisionLog[]> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.getTimeline) return sandbox.getTimeline('PROJECT', projectId);
+    const rows = await apiRequest<Record<string, unknown>[]>(
+      `/api/v1/research-projects/${projectId}/timeline`,
+    );
+    return rows.map(mapAuditLog);
   },
 
   async requestProjectRevision(projectId: string, note: string): Promise<ResearchProject> {
@@ -398,7 +509,17 @@ export const apiClient = {
 
   async updateManuscript(
     manuscriptId: string,
-    payload: { titleVi?: string; titleEn?: string; rawManuscriptText?: string },
+    payload: {
+      titleVi?: string;
+      titleEn?: string;
+      authors?: string;
+      affiliation?: string;
+      field?: string;
+      abstractVi?: string;
+      similarityPercent?: number;
+      rawManuscriptText?: string;
+      authorRevisionResponse?: string;
+    },
   ): Promise<JournalManuscript> {
     const raw = await apiRequest<Record<string, unknown>>(`/api/v1/manuscripts/${manuscriptId}`, {
       method: 'PUT',
@@ -431,6 +552,41 @@ export const apiClient = {
       },
     );
     return mapManuscript(raw);
+  },
+
+  async unassignReviewer(manuscriptId: string, reviewerId: string): Promise<JournalManuscript> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/manuscripts/${manuscriptId}/reviewers/${reviewerId}`,
+      { method: 'DELETE' },
+    );
+    return mapManuscript(raw);
+  },
+
+  async saveReviewSynthesis(
+    manuscriptId: string,
+    payload: { recommendation: string; blindedSummary: string; startNextRound?: boolean },
+  ): Promise<JournalManuscript> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/manuscripts/${manuscriptId}/review-synthesis`,
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          recommendation: payload.recommendation,
+          blindedSummary: payload.blindedSummary,
+          startNextRound: Boolean(payload.startNextRound),
+        }),
+      },
+    );
+    return mapManuscript(raw);
+  },
+
+  async getManuscriptTimeline(manuscriptId: string): Promise<HumanDecisionLog[]> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.getTimeline) return sandbox.getTimeline('MANUSCRIPT', manuscriptId);
+    const rows = await apiRequest<Record<string, unknown>[]>(
+      `/api/v1/manuscripts/${manuscriptId}/timeline`,
+    );
+    return rows.map(mapAuditLog);
   },
 
   async publishDoi(
@@ -513,20 +669,10 @@ export const apiClient = {
   },
 
   async listAdminUsers(): Promise<AdminUserRecord[]> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.listAdminUsers) return sandbox.listAdminUsers();
     const rows = await apiRequest<Record<string, unknown>[]>('/api/v1/admin/users');
-    return rows.map((r) => ({
-      id: String(r.id),
-      username: String(r.username),
-      fullName: String(r.fullName),
-      title: String(r.title ?? ''),
-      unit: String(r.unit ?? ''),
-      lecturerCode: String(r.lecturerCode ?? ''),
-      role: String(r.role) as AdminUserRecord['role'],
-      roleLabel: String(r.roleLabel ?? ''),
-      active: Boolean(r.active),
-      tokenVersion: Number(r.tokenVersion ?? 0),
-      createdAt: r.createdAt ? String(r.createdAt) : undefined,
-    }));
+    return rows.map(mapAdminUser);
   },
 
   async createAdminUser(payload: {
@@ -538,66 +684,36 @@ export const apiClient = {
     lecturerCode?: string;
     role: AdminUserRecord['role'];
   }): Promise<AdminUserRecord> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.createAdminUser) return sandbox.createAdminUser(payload);
     const r = await apiRequest<Record<string, unknown>>('/api/v1/admin/users', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
-    return {
-      id: String(r.id),
-      username: String(r.username),
-      fullName: String(r.fullName),
-      title: String(r.title ?? ''),
-      unit: String(r.unit ?? ''),
-      lecturerCode: String(r.lecturerCode ?? ''),
-      role: String(r.role) as AdminUserRecord['role'],
-      roleLabel: String(r.roleLabel ?? ''),
-      active: Boolean(r.active),
-      tokenVersion: Number(r.tokenVersion ?? 0),
-      createdAt: r.createdAt ? String(r.createdAt) : undefined,
-    };
+    return mapAdminUser(r);
   },
 
   async updateAdminUser(
     userId: string,
     payload: { fullName?: string; title?: string; unit?: string; role?: AdminUserRecord['role']; active?: boolean },
   ): Promise<AdminUserRecord> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.updateAdminUser) return sandbox.updateAdminUser(userId, payload);
     const r = await apiRequest<Record<string, unknown>>(`/api/v1/admin/users/${userId}`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
     });
-    return {
-      id: String(r.id),
-      username: String(r.username),
-      fullName: String(r.fullName),
-      title: String(r.title ?? ''),
-      unit: String(r.unit ?? ''),
-      lecturerCode: String(r.lecturerCode ?? ''),
-      role: String(r.role) as AdminUserRecord['role'],
-      roleLabel: String(r.roleLabel ?? ''),
-      active: Boolean(r.active),
-      tokenVersion: Number(r.tokenVersion ?? 0),
-      createdAt: r.createdAt ? String(r.createdAt) : undefined,
-    };
+    return mapAdminUser(r);
   },
 
   async resetAdminUserPassword(userId: string, newPassword: string): Promise<AdminUserRecord> {
+    const sandbox = getSandboxHandlers();
+    if (sandbox?.resetAdminUserPassword) return sandbox.resetAdminUserPassword(userId, newPassword);
     const r = await apiRequest<Record<string, unknown>>(`/api/v1/admin/users/${userId}/reset-password`, {
       method: 'POST',
       body: JSON.stringify({ newPassword }),
     });
-    return {
-      id: String(r.id),
-      username: String(r.username),
-      fullName: String(r.fullName),
-      title: String(r.title ?? ''),
-      unit: String(r.unit ?? ''),
-      lecturerCode: String(r.lecturerCode ?? ''),
-      role: String(r.role) as AdminUserRecord['role'],
-      roleLabel: String(r.roleLabel ?? ''),
-      active: Boolean(r.active),
-      tokenVersion: Number(r.tokenVersion ?? 0),
-      createdAt: r.createdAt ? String(r.createdAt) : undefined,
-    };
+    return mapAdminUser(r);
   },
 
   async listAttachments(entityType: AttachmentEntityType, entityId: string): Promise<AttachmentRecord[]> {
@@ -606,17 +722,7 @@ export const apiClient = {
     const rows = await apiRequest<Record<string, unknown>[]>(
       `/api/v1/attachments?entityType=${encodeURIComponent(entityType)}&entityId=${encodeURIComponent(entityId)}`,
     );
-    return rows.map((r) => ({
-      id: String(r.id),
-      entityType: String(r.entityType) as AttachmentEntityType,
-      entityId: String(r.entityId),
-      originalFilename: String(r.originalFilename),
-      contentType: String(r.contentType),
-      sizeBytes: Number(r.sizeBytes ?? 0),
-      storageProvider: String(r.storageProvider ?? 'LOCAL'),
-      uploadedBy: String(r.uploadedBy ?? ''),
-      uploadedAt: r.uploadedAt ? String(r.uploadedAt) : undefined,
-    }));
+    return rows.map(mapAttachment);
   },
 
   async uploadAttachment(
@@ -634,17 +740,7 @@ export const apiClient = {
       method: 'POST',
       body: form,
     });
-    return {
-      id: String(r.id),
-      entityType: String(r.entityType) as AttachmentEntityType,
-      entityId: String(r.entityId),
-      originalFilename: String(r.originalFilename),
-      contentType: String(r.contentType),
-      sizeBytes: Number(r.sizeBytes ?? 0),
-      storageProvider: String(r.storageProvider ?? 'LOCAL'),
-      uploadedBy: String(r.uploadedBy ?? ''),
-      uploadedAt: r.uploadedAt ? String(r.uploadedAt) : undefined,
-    };
+    return mapAttachment(r);
   },
 
   async downloadAttachment(attachmentId: string, filename: string): Promise<void> {
@@ -700,6 +796,24 @@ export const apiClient = {
     return mapOutput(raw);
   },
 
+  async updateOutput(
+    outputId: string,
+    payload: {
+      title?: string;
+      category?: string;
+      totalAuthors?: number;
+      role?: string;
+      year?: number;
+      evidenceCode?: string;
+    },
+  ): Promise<ResearchOutputRecord> {
+    const raw = await apiRequest<Record<string, unknown>>(`/api/v1/research-outputs/${outputId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+    return mapOutput(raw);
+  },
+
   async approveOutput(outputId: string): Promise<ResearchOutputRecord> {
     const raw = await apiRequest<Record<string, unknown>>(
       `/api/v1/research-outputs/${outputId}/approve`,
@@ -708,11 +822,25 @@ export const apiClient = {
     return mapOutput(raw);
   },
 
-  async downloadHemisCsv(sheet: 'NV' | 'BBKH'): Promise<void> {
+  async rejectOutput(outputId: string, reason: string): Promise<ResearchOutputRecord> {
+    const raw = await apiRequest<Record<string, unknown>>(
+      `/api/v1/research-outputs/${outputId}/reject`,
+      { method: 'POST', body: JSON.stringify({ reason }) },
+    );
+    return mapOutput(raw);
+  },
+
+  async deleteOutput(outputId: string): Promise<void> {
+    await apiRequest<void>(`/api/v1/research-outputs/${outputId}`, { method: 'DELETE' });
+  },
+
+  async downloadHemisCsv(sheet: 'NV' | 'BBKH', year?: number): Promise<void> {
     const sandbox = getSandboxHandlers();
-    if (sandbox) return sandbox.downloadHemisCsv(sheet);
+    if (sandbox) return sandbox.downloadHemisCsv(sheet, year);
     const token = getStoredToken();
-    const path = `/api/v1/research-outputs/export-csv?sheet=${sheet}`;
+    const params = new URLSearchParams({ sheet });
+    if (year) params.set('year', String(year));
+    const path = `/api/v1/research-outputs/export-csv?${params.toString()}`;
     const res = await fetch(buildApiUrl(path), {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     });
@@ -725,7 +853,7 @@ export const apiClient = {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `HEMIS_TVU_Sheet_${sheet}_${new Date().getFullYear()}.csv`;
+    link.download = `HEMIS_TVU_Sheet_${sheet}_${year ?? new Date().getFullYear()}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -759,22 +887,7 @@ export const apiClient = {
 
   async listAiProposals(): Promise<AiProposalRecord[]> {
     const rows = await apiRequest<Record<string, unknown>[]>('/api/v1/ai-proposals');
-    return rows.map((r) => ({
-      id: String(r.id),
-      aiRunId: String(r.aiRunId),
-      proposalType: String(r.proposalType),
-      targetModule: String(r.targetModule),
-      targetId: String(r.targetId),
-      targetCode: String(r.targetCode),
-      summary: String(r.summary),
-      payloadJson: String(r.payloadJson ?? '{}'),
-      status: r.status as AiProposalRecord['status'],
-      createdBy: String(r.createdBy),
-      decidedBy: r.decidedBy ? String(r.decidedBy) : undefined,
-      decidedAt: r.decidedAt ? String(r.decidedAt) : undefined,
-      decisionNote: r.decisionNote ? String(r.decisionNote) : undefined,
-      createdAt: String(r.createdAt),
-    }));
+    return rows.map(mapAiProposal);
   },
 
   async confirmProposal(proposalId: string, note?: string): Promise<AiProposalRecord> {
@@ -782,22 +895,7 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ note: note || '' }),
     });
-    return {
-      id: String(r.id),
-      aiRunId: String(r.aiRunId),
-      proposalType: String(r.proposalType),
-      targetModule: String(r.targetModule),
-      targetId: String(r.targetId),
-      targetCode: String(r.targetCode),
-      summary: String(r.summary),
-      payloadJson: String(r.payloadJson ?? '{}'),
-      status: r.status as AiProposalRecord['status'],
-      createdBy: String(r.createdBy),
-      decidedBy: r.decidedBy ? String(r.decidedBy) : undefined,
-      decidedAt: r.decidedAt ? String(r.decidedAt) : undefined,
-      decisionNote: r.decisionNote ? String(r.decisionNote) : undefined,
-      createdAt: String(r.createdAt),
-    };
+    return mapAiProposal(r);
   },
 
   async rejectProposal(proposalId: string, note?: string): Promise<AiProposalRecord> {
@@ -805,22 +903,7 @@ export const apiClient = {
       method: 'POST',
       body: JSON.stringify({ note: note || '' }),
     });
-    return {
-      id: String(r.id),
-      aiRunId: String(r.aiRunId),
-      proposalType: String(r.proposalType),
-      targetModule: String(r.targetModule),
-      targetId: String(r.targetId),
-      targetCode: String(r.targetCode),
-      summary: String(r.summary),
-      payloadJson: String(r.payloadJson ?? '{}'),
-      status: r.status as AiProposalRecord['status'],
-      createdBy: String(r.createdBy),
-      decidedBy: r.decidedBy ? String(r.decidedBy) : undefined,
-      decidedAt: r.decidedAt ? String(r.decidedAt) : undefined,
-      decisionNote: r.decisionNote ? String(r.decisionNote) : undefined,
-      createdAt: String(r.createdAt),
-    };
+    return mapAiProposal(r);
   },
 
   async extractDocument(file: File): Promise<{ filename: string; fileType: string; characterCount: number; text: string }> {

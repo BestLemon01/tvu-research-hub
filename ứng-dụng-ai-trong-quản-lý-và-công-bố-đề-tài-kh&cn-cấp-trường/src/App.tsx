@@ -1,18 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Activity,
-  BookOpen,
-  FolderKanban,
-  HelpCircle,
-  KeyRound,
-  LayoutDashboard,
-  LogOut,
-  Menu,
-  Scale,
-  ShieldCheck,
-  UserCog,
-  X,
-} from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Menu, Search, X } from 'lucide-react';
 import {
   apiClient,
   getStoredToken,
@@ -26,7 +13,6 @@ import type {
   AiRunRecord,
   DashboardSummary,
   DossierItemStatus,
-  HealthStatus,
   HumanDecisionLog,
   JournalManuscript,
   JournalStepIndex,
@@ -36,6 +22,7 @@ import type {
   SimulatedAccount,
 } from './types/academic';
 import { LoginView } from './components/LoginView';
+import { CommandPalette } from './components/ui/CommandPalette';
 
 const ExecutiveDashboardView = lazy(() =>
   import('./components/ExecutiveDashboardView').then((m) => ({ default: m.ExecutiveDashboardView })),
@@ -64,49 +51,41 @@ const NAV_ITEMS: Array<{
   id: ActiveNavSection;
   label: string;
   breadcrumb: string;
-  icon: typeof LayoutDashboard;
 }> = [
   {
     id: 'dashboard',
     label: 'Điều hành & Cảnh báo',
     breadcrumb: 'Ban Giám hiệu / Tổng quan KH&CN',
-    icon: LayoutDashboard,
   },
   {
     id: 'qd402',
     label: 'Đề tài KH&CN (QĐ 402)',
     breadcrumb: 'Phân hệ 1 / Vòng đời 07 giai đoạn',
-    icon: FolderKanban,
   },
   {
     id: 'journal',
     label: 'Tòa soạn Tạp chí (12 bước)',
     breadcrumb: 'Phân hệ 2 / Quy trình xuất bản & COI',
-    icon: BookOpen,
   },
   {
     id: 'qd287_hemis',
     label: 'Quy đổi QĐ 287 & HEMIS',
     breadcrumb: 'Thẩm định NCKH / Quy đổi giờ chuẩn',
-    icon: Scale,
   },
   {
     id: 'ai_governance',
-    label: 'Kiểm soát AI & MCP',
-    breadcrumb: 'AI Control Plane / Proposals, MCP & Audit',
-    icon: ShieldCheck,
+    label: 'Đề xuất AI & Nhật ký',
+    breadcrumb: 'Quản trị AI / Đề xuất chờ duyệt & Nhật ký thẩm định',
   },
   {
     id: 'admin_console',
     label: 'Quản trị hệ thống',
-    breadcrumb: 'Quản trị / Tài khoản, Phân quyền & Phản biện',
-    icon: UserCog,
+    breadcrumb: 'Quản trị / Tài khoản, Phân quyền & Chuyên gia',
   },
   {
     id: 'user_guide',
     label: 'Hướng dẫn sử dụng',
     breadcrumb: 'Trợ giúp / Tài liệu vận hành',
-    icon: HelpCircle,
   },
 ];
 
@@ -114,10 +93,10 @@ export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [sandboxMode, setSandboxMode] = useState(false);
   const [activeAccount, setActiveAccount] = useState<SimulatedAccount | null>(null);
-  const [health, setHealth] = useState<HealthStatus | null>(null);
 
   const [activeNav, setActiveNav] = useState<ActiveNavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   const [dashboardSummary, setDashboardSummary] = useState<DashboardSummary | null>(null);
   const [projects, setProjects] = useState<ResearchProject[]>([]);
@@ -163,6 +142,7 @@ export default function App() {
     setSelectedManuscriptId('');
     realtimeConnectedRef.current = false;
     setPwModalOpen(false);
+    setPaletteOpen(false);
     setCurrentPw('');
     setNewPw('');
     setConfirmPw('');
@@ -225,6 +205,14 @@ export default function App() {
     }
   }, []);
 
+  const refreshDashboardLight = useCallback((user: SimulatedAccount | null) => {
+    if (!user?.permissions.canViewDashboard) return;
+    void apiClient
+      .getDashboardSummary()
+      .then((summary) => setDashboardSummary(summary))
+      .catch(() => {});
+  }, []);
+
   const scheduleRefresh = useCallback(
     (user: SimulatedAccount, delayMs = 300) => {
       if (debounceTimerRef.current !== null) {
@@ -238,6 +226,19 @@ export default function App() {
     [refreshData],
   );
 
+  // Global Ctrl+K / Cmd+K shortcut
+  useEffect(() => {
+    if (!activeAccount) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeAccount]);
+
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearSessionState();
@@ -247,14 +248,9 @@ export default function App() {
       try {
         if (getStoredToken()) {
           const user = await apiClient.getMe();
-          const h = await apiClient.getHealth().catch(() => null);
-          setHealth(h);
           setActiveAccount(user);
           setActiveNav(user.defaultNav);
           await refreshData(user);
-        } else {
-          const h = await apiClient.getHealth().catch(() => null);
-          setHealth(h);
         }
       } catch {
         setStoredToken(null);
@@ -273,14 +269,13 @@ export default function App() {
     }
     const unsubscribe = subscribeRealtimeEvents(
       (evt) => {
-        // Avoid double refresh for own mutations (already refreshed by wrapAction)
         if (!evt.actor || evt.actor !== activeAccount.username) {
           scheduleRefresh(activeAccount, 300);
-        }
-        if (evt.actor && evt.actor !== activeAccount.username) {
-          showToast(
-            `${evt.actor} vừa cập nhật ${evt.recordCode || evt.module || 'dữ liệu'}: ${evt.summary || 'Đã đồng bộ'}.`,
-          );
+          if (evt.actor) {
+            showToast(
+              `${evt.actor} vừa cập nhật ${evt.recordCode || evt.module || 'dữ liệu'}: ${evt.summary || 'Đã đồng bộ'}.`,
+            );
+          }
         }
       },
       (connected) => {
@@ -303,11 +298,7 @@ export default function App() {
   const handleAuthenticated = async (user: SimulatedAccount) => {
     clearSessionState();
     try {
-      const [h] = await Promise.all([
-        apiClient.getHealth().catch(() => null),
-        refreshData(user),
-      ]);
-      setHealth(h);
+      await refreshData(user);
       setActiveAccount(user);
       setActiveNav(user.defaultNav);
       showToast(`Đăng nhập thành công: ${user.fullName} (${user.roleLabel}).`);
@@ -326,8 +317,8 @@ export default function App() {
   const handleChangePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setPwError(null);
-    if (newPw.length < 10) {
-      setPwError('Mật khẩu mới phải có ít nhất 10 ký tự.');
+    if (newPw.length < 8) {
+      setPwError('Mật khẩu mới phải có ít nhất 8 ký tự.');
       return;
     }
     if (newPw !== confirmPw) {
@@ -347,7 +338,7 @@ export default function App() {
         try {
           const refreshed = await apiClient.login(uname, updatedPassword);
           setActiveAccount(refreshed.user);
-          showToast('Đổi mật khẩu thành công. Các phiên cũ trên thiết bị khác đã bị thu hồi.');
+          showToast('Đổi mật khẩu thành công. Các phiên đăng nhập cũ đã bị thu hồi.');
         } catch {
           handleLogout();
         }
@@ -361,11 +352,14 @@ export default function App() {
     }
   };
 
-  const wrapAction = async (fn: () => Promise<void>): Promise<boolean> => {
+  // Single-entity mutation wrapper (no 8-GET storm)
+  const runMutation = async (fn: () => Promise<void>, refreshAll = false): Promise<boolean> => {
     try {
       await fn();
-      if (activeAccount) {
+      if (refreshAll && activeAccount) {
         await refreshData(activeAccount);
+      } else {
+        refreshDashboardLight(activeAccount);
       }
       return true;
     } catch (err) {
@@ -374,24 +368,30 @@ export default function App() {
     }
   };
 
-  const handleCreateProject = (payload: {
-    title: string;
-    principalInvestigator: string;
-    unit: string;
-    field: string;
-    budgetMillions: number;
-    rawDossierText?: string;
-  }) =>
-    wrapAction(async () => {
+  const replaceProject = (updated: ResearchProject) =>
+    setProjects((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+  const replaceManuscript = (updated: JournalManuscript) =>
+    setManuscripts((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
+  const replaceOutput = (updated: ResearchOutputRecord) =>
+    setOutputs((prev) => prev.map((o) => (o.id === updated.id ? updated : o)));
+
+  // QĐ 402 Handlers
+  const handleCreateProject = (payload: Parameters<typeof apiClient.createProject>[0]) =>
+    runMutation(async () => {
       const created = await apiClient.createProject(payload);
+      setProjects((prev) => [created, ...prev]);
       setSelectedProjectId(created.id);
-      showToast(`Đã lưu đề tài mới ${created.code} vào CSDL.`);
+      showToast(`Đã lưu đề tài mới ${created.code}.`);
     });
 
-  const handleUpdateProject = (projectId: string, rawDossierText: string) =>
-    wrapAction(async () => {
-      const updated = await apiClient.updateProject(projectId, { rawDossierText });
-      showToast(`Đã lưu chỉnh sửa thuyết minh cho ${updated.code}.`);
+  const handleUpdateProject = (
+    projectId: string,
+    payload: Parameters<typeof apiClient.updateProject>[1],
+  ) =>
+    runMutation(async () => {
+      const updated = await apiClient.updateProject(projectId, payload);
+      replaceProject(updated);
+      showToast(`Đã lưu cập nhật hồ sơ ${updated.code}.`);
     });
 
   const handleUpdateChecklistItem = (
@@ -400,63 +400,149 @@ export default function App() {
     status: DossierItemStatus,
     note?: string,
   ) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.updateChecklistItem(projectId, itemCode, status, note);
+      replaceProject(updated);
       showToast(`Đã cập nhật thành phần hồ sơ QĐ 402 cho ${updated.code}.`);
     });
 
-  const handleAdvanceProjectStage = (projectId: string, note: string) =>
-    wrapAction(async () => {
-      const updated = await apiClient.advanceProjectStage(projectId, note);
-      showToast(`Đã phê duyệt chuyển ${updated.code} sang giai đoạn ${updated.stage}.`);
+  const handleAdvanceProjectStage = (
+    projectId: string,
+    note: string,
+    options?: { acceptanceGrade?: string; councilDecisionCode?: string },
+  ) =>
+    runMutation(async () => {
+      const updated = await apiClient.advanceProjectStage(projectId, note, options);
+      replaceProject(updated);
+      if (updated.stage === 'Nghiệm thu') {
+        const outs = await apiClient.listOutputs();
+        setOutputs(outs);
+        showToast(
+          `Đã duyệt ${updated.code} sang Nghiệm thu và ghi nhận 240h QĐ 287 (Sheet NV, chờ thẩm định).`,
+        );
+      } else {
+        showToast(`Đã phê duyệt chuyển ${updated.code} sang giai đoạn ${updated.stage}.`);
+      }
     });
 
   const handleRequestProjectRevision = (projectId: string, note: string) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.requestProjectRevision(projectId, note);
+      replaceProject(updated);
       showToast(`Đã ghi nhận yêu cầu bổ sung (TMP-04) cho ${updated.code}.`);
     });
 
-  const handleSyncProjectToJournal = (projectId: string) =>
-    wrapAction(async () => {
-      const createdMs = await apiClient.syncProjectToJournal(projectId);
-      setSelectedManuscriptId(createdMs.id);
-      showToast(`Liên thông Chiều 1 thành công → ${createdMs.code}. Bấm "Đã liên thông Tạp chí" để mở bản thảo.`);
+  const handleRequestExtension = (
+    projectId: string,
+    requestedDeadlineDate: string,
+    reason: string,
+  ) =>
+    runMutation(async () => {
+      const updated = await apiClient.requestProjectExtension(
+        projectId,
+        requestedDeadlineDate,
+        reason,
+      );
+      replaceProject(updated);
+      showToast(`Đã gửi đề nghị gia hạn cho ${updated.code} đến ${requestedDeadlineDate}.`);
     });
 
-  const handleCreateManuscript = (payload: {
-    titleVi: string;
-    titleEn?: string;
-    authors: string;
-    affiliation: string;
-    field?: string;
-    rawManuscriptText?: string;
-  }) =>
-    wrapAction(async () => {
+  const handleDecideExtension = (projectId: string, approve: boolean, note?: string) =>
+    runMutation(async () => {
+      const updated = await apiClient.decideProjectExtension(projectId, approve, note);
+      replaceProject(updated);
+      showToast(
+        approve
+          ? `Đã phê duyệt gia hạn cho ${updated.code} (hạn mới: ${updated.deadlineDate}).`
+          : `Đã từ chối đề nghị gia hạn cho ${updated.code}.`,
+      );
+    });
+
+  const handleSyncProjectToJournal = (projectId: string) =>
+    runMutation(async () => {
+      const createdMs = await apiClient.syncProjectToJournal(projectId);
+      setSelectedManuscriptId(createdMs.id);
+      showToast(`Liên thông Chiều 1 thành công → ${createdMs.code}.`);
+    }, true);
+
+  const handleRejectProject = (projectId: string, reason: string) =>
+    runMutation(async () => {
+      const updated = await apiClient.rejectProject(projectId, reason);
+      replaceProject(updated);
+      showToast(`Đã từ chối hồ sơ đề tài ${updated.code}.`);
+    });
+
+  const handleWithdrawProject = (projectId: string, reason: string) =>
+    runMutation(async () => {
+      const updated = await apiClient.withdrawProject(projectId, reason);
+      replaceProject(updated);
+      showToast(`Đã rút hồ sơ đề tài ${updated.code}.`);
+    });
+
+  // Journal Handlers
+  const handleCreateManuscript = (payload: Parameters<typeof apiClient.createManuscript>[0]) =>
+    runMutation(async () => {
       const created = await apiClient.createManuscript(payload);
+      setManuscripts((prev) => [created, ...prev]);
       setSelectedManuscriptId(created.id);
-      showToast(`Đã lưu bản thảo mới ${created.code} vào CSDL.`);
+      showToast(`Đã tiếp nhận bản thảo mới ${created.code}.`);
     });
 
   const handleUpdateManuscript = (
     manuscriptId: string,
-    payload: { titleEn?: string; rawManuscriptText?: string },
+    payload: Parameters<typeof apiClient.updateManuscript>[1],
   ) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.updateManuscript(manuscriptId, payload);
-      showToast(`Đã lưu chỉnh sửa bản thảo ${updated.code}.`);
+      replaceManuscript(updated);
+      showToast(
+        payload.authorRevisionResponse
+          ? `Đã gửi giải trình chỉnh sửa cho ${updated.code} (Bước ${updated.step}/12).`
+          : `Đã lưu cập nhật bản thảo ${updated.code}.`,
+      );
     });
 
   const handleUpdateJournalStep = (id: string, nextStep: JournalStepIndex) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.updateManuscriptStep(id, nextStep);
+      replaceManuscript(updated);
+      if (nextStep === 12) {
+        const revs = await apiClient.listReviewers();
+        setReviewers(revs);
+      }
       showToast(`Đã chuyển ${updated.code} sang Bước ${updated.step}.`);
     });
 
-  const handleAssignReviewer = (manuscriptId: string, reviewerId: string, acknowledgeWarning = false) =>
-    wrapAction(async () => {
+  const handleAssignReviewer = (
+    manuscriptId: string,
+    reviewerId: string,
+    acknowledgeWarning = false,
+  ) =>
+    runMutation(async () => {
       const updated = await apiClient.assignReviewer(manuscriptId, reviewerId, acknowledgeWarning);
+      replaceManuscript(updated);
+      const revs = await apiClient.listReviewers();
+      setReviewers(revs);
       showToast(`Đã phân công phản biện cho ${updated.code}.`);
+    });
+
+  const handleUnassignReviewer = (manuscriptId: string, reviewerId: string) =>
+    runMutation(async () => {
+      const updated = await apiClient.unassignReviewer(manuscriptId, reviewerId);
+      replaceManuscript(updated);
+      const revs = await apiClient.listReviewers();
+      setReviewers(revs);
+      showToast(`Đã gỡ phân công phản biện khỏi ${updated.code}.`);
+    });
+
+  const handleSaveReviewSynthesis = (
+    manuscriptId: string,
+    payload: { recommendation: string; blindedSummary: string; startNextRound?: boolean },
+  ) =>
+    runMutation(async () => {
+      const updated = await apiClient.saveReviewSynthesis(manuscriptId, payload);
+      replaceManuscript(updated);
+      showToast(`Đã lưu phiếu tổng hợp phản biện ẩn danh (Vòng R${updated.reviewRound ?? 1}) cho ${updated.code}.`);
     });
 
   const handleSyncDoiToProject = (
@@ -465,95 +551,154 @@ export default function App() {
     volumeIssue: string,
     year: number,
   ) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.publishDoi(manuscriptId, doi, volumeIssue, year);
       showToast(`Liên thông Chiều 2 hoàn tất cho ${updated.code} (QĐ 287 đang chờ thẩm định).`);
-    });
-
-  const handleRejectProject = (projectId: string, reason: string) =>
-    wrapAction(async () => {
-      const updated = await apiClient.rejectProject(projectId, reason);
-      showToast(`Đã từ chối hồ sơ đề tài ${updated.code}.`);
-    });
-
-  const handleWithdrawProject = (projectId: string, reason: string) =>
-    wrapAction(async () => {
-      const updated = await apiClient.withdrawProject(projectId, reason);
-      showToast(`Đã rút hồ sơ đề tài ${updated.code}.`);
-    });
+    }, true);
 
   const handleRejectManuscript = (manuscriptId: string, reason: string) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.rejectManuscript(manuscriptId, reason);
+      replaceManuscript(updated);
+      const revs = await apiClient.listReviewers();
+      setReviewers(revs);
       showToast(`Đã từ chối đăng bản thảo ${updated.code}.`);
     });
 
   const handleWithdrawManuscript = (manuscriptId: string, reason: string) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const updated = await apiClient.withdrawManuscript(manuscriptId, reason);
+      replaceManuscript(updated);
+      const revs = await apiClient.listReviewers();
+      setReviewers(revs);
       showToast(`Đã rút bản thảo ${updated.code}.`);
     });
 
-  const handleCreateReviewer = (payload: {
-    name: string;
-    academicTitle: string;
-    affiliation: string;
-    internalTvu: boolean;
-    unit: string;
-    narrowSpecialties: string[];
-    keywords: string[];
-  }) =>
-    wrapAction(async () => {
+  // Reviewer Directory Handlers
+  const handleCreateReviewer = (payload: Parameters<typeof apiClient.createReviewer>[0]) =>
+    runMutation(async () => {
       const created = await apiClient.createReviewer(payload);
+      setReviewers((prev) => [...prev, created]);
       showToast(`Đã thêm chuyên gia phản biện "${created.name}".`);
     });
 
+  const handleUpdateReviewer = (
+    reviewerId: string,
+    payload: Parameters<typeof apiClient.updateReviewer>[1],
+  ) =>
+    runMutation(async () => {
+      const updated = await apiClient.updateReviewer(reviewerId, payload);
+      setReviewers((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+      showToast(`Đã cập nhật chuyên gia "${updated.name}".`);
+    });
+
   const handleDeleteReviewer = (reviewerId: string) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       await apiClient.deleteReviewer(reviewerId);
+      setReviewers((prev) => prev.filter((r) => r.id !== reviewerId));
       showToast('Đã xóa chuyên gia khỏi danh mục phản biện.');
     });
 
-  const handleAddOutput = (payload: {
-    lecturerName: string;
-    lecturerCode: string;
-    unit: string;
-    title: string;
-    category: string;
-    totalAuthors: number;
-    role: string;
-    year: number;
-    evidenceCode: string;
-  }) =>
-    wrapAction(async () => {
+  // QĐ 287 Handlers
+  const handleAddOutput = (payload: Parameters<typeof apiClient.createOutput>[0]) =>
+    runMutation(async () => {
       const created = await apiClient.createOutput(payload);
-      showToast(`Đã lưu sản phẩm "${created.title}" (${created.convertedHours}h) vào CSDL.`);
+      setOutputs((prev) => [created, ...prev]);
+      showToast(`Đã lưu sản phẩm "${created.title}" (${created.convertedHours}h).`);
+    });
+
+  const handleUpdateOutput = (
+    outputId: string,
+    payload: Parameters<typeof apiClient.updateOutput>[1],
+  ) =>
+    runMutation(async () => {
+      const updated = await apiClient.updateOutput(outputId, payload);
+      replaceOutput(updated);
+      showToast(`Đã cập nhật sản phẩm "${updated.title}" (${updated.convertedHours}h).`);
     });
 
   const handleApproveOutput = (id: string) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       const approved = await apiClient.approveOutput(id);
+      replaceOutput(approved);
       showToast(`Đã thẩm định đạt ${approved.convertedHours} giờ cho ${approved.lecturerName}.`);
     });
 
-  const handleConfirmProposal = (proposalId: string) =>
-    wrapAction(async () => {
-      await apiClient.confirmProposal(proposalId);
-      showToast(`Đã xác nhận (confirm=true) đề xuất AI #${proposalId}.`);
+  const handleRejectOutput = (id: string, reason: string) =>
+    runMutation(async () => {
+      const updated = await apiClient.rejectOutput(id, reason);
+      replaceOutput(updated);
+      showToast(`Đã gửi yêu cầu bổ sung minh chứng cho "${updated.title}".`);
     });
 
+  const handleDeleteOutput = (id: string) =>
+    runMutation(async () => {
+      await apiClient.deleteOutput(id);
+      setOutputs((prev) => prev.filter((o) => o.id !== id));
+      showToast('Đã xóa bản ghi sản phẩm NCKH.');
+    });
+
+  // AI Proposals
+  const handleConfirmProposal = (proposalId: string) =>
+    runMutation(async () => {
+      await apiClient.confirmProposal(proposalId);
+      showToast(`Đã phê duyệt áp dụng đề xuất AI #${proposalId}.`);
+    }, true);
+
   const handleRejectProposal = (proposalId: string) =>
-    wrapAction(async () => {
+    runMutation(async () => {
       await apiClient.rejectProposal(proposalId);
       showToast(`Đã từ chối đề xuất AI #${proposalId}.`);
-    });
+    }, true);
+
+  // PI Action Bar items
+  const piActionItems = useMemo(() => {
+    if (activeAccount?.role !== 'pi') return [];
+    const items: Array<{ id: string; label: string; onClick: () => void }> = [];
+    for (const p of projects) {
+      const closed = p.lifecycleStatus === 'REJECTED' || p.lifecycleStatus === 'WITHDRAWN';
+      if (!closed && p.extensionStatus === 'REJECTED') {
+        items.push({
+          id: `ext-${p.id}`,
+          label: `${p.code}: Gia hạn bị từ chối`,
+          onClick: () => {
+            setSelectedProjectId(p.id);
+            setActiveNav('qd402');
+          },
+        });
+      }
+    }
+    for (const m of manuscripts) {
+      const closed = m.lifecycleStatus === 'REJECTED' || m.lifecycleStatus === 'WITHDRAWN';
+      if (!closed && m.step === 8) {
+        items.push({
+          id: `ms8-${m.id}`,
+          label: `${m.code}: Chờ gửi bản chỉnh sửa (Bước 8)`,
+          onClick: () => {
+            setSelectedManuscriptId(m.id);
+            setActiveNav('journal');
+          },
+        });
+      }
+    }
+    for (const o of outputs) {
+      if (o.status === 'Yêu cầu bổ sung') {
+        items.push({
+          id: `out-${o.id}`,
+          label: `QĐ 287: Cần bổ sung minh chứng "${o.title.slice(0, 36)}"`,
+          onClick: () => setActiveNav('qd287_hemis'),
+        });
+      }
+    }
+    return items.slice(0, 5);
+  }, [activeAccount?.role, projects, manuscripts, outputs]);
 
   if (sandboxMode) {
     return (
       <Suspense
         fallback={
-          <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-sm text-slate-600">
-            Đang khởi tạo môi trường Demo Sandbox...
+          <div className="min-h-screen bg-[var(--g-main)] flex items-center justify-center text-[14px] text-[var(--muted)]">
+            Đang khởi tạo môi trường trải nghiệm...
           </div>
         }
       >
@@ -564,8 +709,8 @@ export default function App() {
 
   if (authChecking) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center text-sm text-slate-600">
-        Đang xác thực phiên làm việc với Spring Boot Backend...
+      <div className="min-h-screen bg-[var(--g-main)] flex items-center justify-center text-[14px] text-[var(--muted)]">
+        Đang tải phiên làm việc...
       </div>
     );
   }
@@ -585,91 +730,105 @@ export default function App() {
   const currentNavMeta =
     visibleNavItems.find((n) => n.id === activeNav) ?? visibleNavItems[0] ?? NAV_ITEMS[0];
 
-  const overdueCount = projects.filter((p) => p.daysUntilDeadline < 0 && p.stage !== 'Lưu trữ').length;
-  const stalledCount = manuscripts.filter((m) => m.step === 6 && m.daysInCurrentStep > 14).length;
+  const qd402BadgeCount = projects.filter((p) => {
+    const closed = p.lifecycleStatus === 'REJECTED' || p.lifecycleStatus === 'WITHDRAWN';
+    if (closed || p.stage === 'Lưu trữ') return false;
+    return p.daysUntilDeadline < 0 || p.extensionStatus === 'PENDING';
+  }).length;
+  const stalledCount = manuscripts.filter(
+    (m) =>
+      m.step === 6 &&
+      m.daysInCurrentStep > 14 &&
+      m.lifecycleStatus !== 'REJECTED' &&
+      m.lifecycleStatus !== 'WITHDRAWN',
+  ).length;
+  const pendingOutputsBadge = outputs.filter(
+    (o) =>
+      o.status === 'Chờ thẩm định' ||
+      (activeAccount.role === 'pi' && o.status === 'Yêu cầu bổ sung'),
+  ).length;
   const pendingProposalsCount = aiProposals.filter((p) => p.status === 'PENDING').length;
 
-  const getNavBadge = (id: ActiveNavSection): { count: number; tone: string } | null => {
-    if (id === 'qd402' && overdueCount > 0) return { count: overdueCount, tone: 'bg-red-100 text-red-700' };
-    if (id === 'journal' && stalledCount > 0) return { count: stalledCount, tone: 'bg-red-100 text-red-700' };
-    if (id === 'ai_governance' && pendingProposalsCount > 0) {
-      return { count: pendingProposalsCount, tone: 'bg-amber-100 text-amber-800' };
-    }
+  const getNavCount = (id: ActiveNavSection): number | null => {
+    if (id === 'qd402' && qd402BadgeCount > 0) return qd402BadgeCount;
+    if (id === 'journal' && stalledCount > 0) return stalledCount;
+    if (id === 'qd287_hemis' && pendingOutputsBadge > 0) return pendingOutputsBadge;
+    if (id === 'ai_governance' && pendingProposalsCount > 0) return pendingProposalsCount;
     return null;
   };
 
   return (
-    <div className="min-h-screen flex bg-[#F8FAFC] text-[#0F172A]">
+    <div className="min-h-screen flex bg-[var(--g-main)] text-[var(--ink)]">
+      <a href="#workspace-main" className="skip-link">
+        Chuyển đến nội dung chính
+      </a>
+
       {mobileMenuOpen && (
         <div
-          className="fixed inset-0 z-40 bg-slate-900/40 lg:hidden"
+          className="fixed inset-0 z-40 bg-[#171715]/35 lg:hidden"
           onClick={() => setMobileMenuOpen(false)}
+          aria-hidden="true"
         />
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white border-r border-slate-200 flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-50 w-[244px] bg-[var(--g-main)] border-r border-[var(--line)] flex-col transition-transform lg:sticky lg:top-0 lg:h-screen lg:flex lg:translate-x-0 shrink-0 ${
           mobileMenuOpen ? 'flex translate-x-0' : 'hidden -translate-x-full'
         }`}
       >
-        <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between gap-2 shrink-0">
+        <div className="h-14 px-5 border-b border-[var(--line)] flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true" className="shrink-0">
-              <rect width="28" height="28" rx="6" fill="#1E3A8A" />
-              <path d="M7 9.5C7 8.67 7.67 8 8.5 8H13.5V20H8.5C7.67 20 7 19.33 7 18.5V9.5Z" stroke="white" strokeWidth="1.6" />
-              <path d="M21 9.5C21 8.67 20.33 8 19.5 8H14.5V20H19.5C20.33 20 21 19.33 21 18.5V9.5Z" stroke="white" strokeWidth="1.6" />
-              <circle cx="20.5" cy="7.5" r="2" fill="#93C5FD" />
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.6"
+              aria-hidden="true"
+              className="shrink-0 text-[var(--ink)]"
+            >
+              <path d="M3.5 6.5C3.5 5.67 4.17 5 5 5h6.5v14H5c-.83 0-1.5-.67-1.5-1.5v-11Z" />
+              <path d="M20.5 6.5C20.5 5.67 19.83 5 19 5h-6.5v14H19c.83 0 1.5-.67 1.5-1.5v-11Z" />
             </svg>
-            <div className="min-w-0">
-              <div className="text-[13px] font-bold text-slate-900 leading-tight truncate">
-                TVU ResearchHub
-              </div>
-              <div className="text-[11px] text-slate-500 truncate">
-                KH&amp;CN &amp; Tạp chí ĐHTV
-              </div>
-            </div>
+            <span className="text-[15px] font-medium text-[var(--ink)] tracking-[-0.015em] truncate">
+              TVU ResearchHub
+            </span>
           </div>
 
           <button
             type="button"
             onClick={() => setMobileMenuOpen(false)}
-            className="p-1.5 text-slate-500 hover:text-slate-900 lg:hidden"
+            className="w-10 h-10 -mr-2 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] lg:hidden cursor-pointer"
             aria-label="Đóng thanh điều hướng"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Điều hướng chính">
+        <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto" aria-label="Điều hướng chính">
           {visibleNavItems.map((item) => {
-            const Icon = item.icon;
             const active = activeNav === item.id;
-            const badge = getNavBadge(item.id);
+            const count = getNavCount(item.id);
             return (
               <button
                 key={item.id}
                 type="button"
+                aria-current={active ? 'page' : undefined}
                 onClick={() => {
                   setActiveNav(item.id);
                   setMobileMenuOpen(false);
                 }}
-                className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left ${
+                className={`relative w-full min-h-[40px] flex items-center justify-between gap-2 px-3.5 rounded-[6px] text-[14px] text-left cursor-pointer ${
                   active
-                    ? 'bg-[#1E3A8A] text-white font-semibold'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                    ? 'bg-white border border-[var(--line)] text-[var(--ink)] font-medium before:content-[""] before:absolute before:left-0 before:top-2 before:bottom-2 before:w-[2px] before:bg-[var(--action)]'
+                    : 'border border-transparent text-[var(--muted)] hover:text-[var(--ink)] hover:bg-[#EAE8E1]/60'
                 }`}
               >
-                <span className="flex items-center gap-2.5 min-w-0">
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {badge && (
-                  <span
-                    className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono font-semibold tabular-nums shrink-0 ${
-                      active ? 'bg-white/20 text-white' : badge.tone
-                    }`}
-                  >
-                    {badge.count}
+                <span className="truncate">{item.label}</span>
+                {count !== null && (
+                  <span className="font-mono text-[13px] tabular-nums text-[var(--muted)] shrink-0">
+                    {count}
                   </span>
                 )}
               </button>
@@ -677,234 +836,277 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-3 border-t border-slate-200 space-y-2 bg-slate-50/60">
-          <div className="px-2 py-1">
-            <div className="text-xs font-semibold text-slate-900 truncate">{activeAccount.fullName}</div>
-            <div className="text-[11px] text-slate-500 truncate">
+        <div className="px-5 py-4 border-t border-[var(--line)] space-y-2 shrink-0">
+          <div className="min-w-0">
+            <div className="text-[14px] font-medium text-[var(--ink)] truncate">
+              {activeAccount.fullName}
+            </div>
+            <div className="text-[13px] text-[var(--muted)] truncate">
               {activeAccount.roleLabel === activeAccount.unit
                 ? activeAccount.roleLabel
                 : `${activeAccount.roleLabel} · ${activeAccount.unit}`}
             </div>
             {activeAccount.username && (
-              <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">
+              <div className="text-[13px] font-mono text-[var(--muted)] truncate mt-0.5">
                 @{activeAccount.username}
               </div>
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              setPwError(null);
-              setPwModalOpen(true);
-              setMobileMenuOpen(false);
-            }}
-            className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 transition-colors"
-          >
-            <KeyRound className="w-3.5 h-3.5 text-slate-500" />
-            <span>Đổi mật khẩu</span>
-          </button>
+          <div className="flex items-center gap-3 pt-1 text-[13px]">
+            <button
+              type="button"
+              onClick={() => {
+                setPwError(null);
+                setPwModalOpen(true);
+                setMobileMenuOpen(false);
+              }}
+              className="link-draw text-[var(--ink)]"
+            >
+              Đổi mật khẩu
+            </button>
+            <span className="text-[var(--muted)]" aria-hidden="true">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="link-draw text-[var(--muted)] hover:text-[var(--ink)]"
+            >
+              Đăng xuất
+            </button>
+          </div>
         </div>
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="p-2 -ml-2 text-slate-600 hover:text-slate-900 lg:hidden"
-              aria-label="Mở thanh điều hướng"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <div className="min-w-0">
-              <div className="text-[11px] text-slate-500 truncate">{currentNavMeta.breadcrumb}</div>
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 truncate">{currentNavMeta.label}</h1>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            {health?.aiModel && (
-              <div
-                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-[11px] text-slate-700"
-                title={`Provider: ${health.aiProvider ?? 'auto'} | Model: ${health.aiModel}`}
+        <header className="h-14 border-b border-[var(--line)] bg-[var(--g-main)] shrink-0">
+          <div className="wrap-page h-full flex items-center justify-between gap-4">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="w-11 h-11 -ml-2.5 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] lg:hidden cursor-pointer shrink-0"
+                aria-label="Mở thanh điều hướng"
+                aria-expanded={mobileMenuOpen}
               >
-                <Activity
-                  className={`w-3.5 h-3.5 shrink-0 ${
-                    health.aiProvider === 'stub' ? 'text-amber-600' : 'text-emerald-600'
-                  }`}
-                />
-                <span className="font-mono truncate max-w-[190px]">{health.aiModel}</span>
-              </div>
-            )}
+                <Menu className="w-5 h-5" />
+              </button>
+              <span className="text-[13px] text-[var(--muted)] truncate">
+                {currentNavMeta.breadcrumb}
+              </span>
+            </div>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              title="Đăng xuất"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Đăng xuất</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setPaletteOpen(true)}
+                className="inline-flex items-center gap-2.5 min-h-[36px] px-3 rounded-[6px] bg-white border border-[var(--line-strong)] text-[13px] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--ink)]/30 cursor-pointer"
+                title="Tìm nhanh đề tài, bản thảo, giảng viên (Ctrl+K)"
+              >
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Tìm nhanh</span>
+                <kbd className="font-mono text-[13px] text-[var(--ink)]">Ctrl K</kbd>
+              </button>
+            </div>
           </div>
         </header>
 
         {toastMessage && (
-          <div
-            role="status"
-            className="mx-4 sm:mx-6 mt-4 px-4 py-2.5 bg-slate-900 text-white text-xs font-medium rounded-lg flex items-center justify-between gap-3"
-          >
-            <span>{toastMessage}</span>
-            <button
-              type="button"
-              onClick={() => setToastMessage(null)}
-              className="text-slate-300 hover:text-white shrink-0"
+          <div className="wrap-page pt-4">
+            <div
+              role="status"
+              className="px-4 py-2.5 bg-[#171715] text-[#F4F3EF] text-[14px] rounded-[6px] flex items-center justify-between gap-3"
             >
-              Đóng
-            </button>
+              <span>{toastMessage}</span>
+              <button
+                type="button"
+                onClick={() => setToastMessage(null)}
+                className="text-[13px] text-[#EAE8E1]/80 hover:text-white shrink-0 cursor-pointer"
+              >
+                Đóng
+              </button>
+            </div>
           </div>
         )}
 
-        <main className="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto space-y-6">
+        <main id="workspace-main" className="flex-1 wrap-page py-6 sm:py-8 space-y-6">
+          {piActionItems.length > 0 && (
+            <div className="callout-ledger callout-ledger--action rounded-[8px] flex flex-wrap items-center justify-between gap-3">
+              <div className="inline-flex items-center gap-2 text-[14px] font-medium text-[var(--ink)] shrink-0">
+                <span className="status-dot status-dot--action" aria-hidden="true" />
+                <span>Việc cần xử lý ({piActionItems.length})</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {piActionItems.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={item.onClick}
+                    className="btn-secondary btn-sm"
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <Suspense
             fallback={
-              <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-xs text-slate-500">
+              <div className="ledger-sheet p-8 text-center text-[14px] text-[var(--muted)]">
                 Đang tải phân hệ...
               </div>
             }
           >
-          {activeNav === 'dashboard' && (
-            <ExecutiveDashboardView
-              activeAccount={activeAccount}
-              dashboardSummary={dashboardSummary}
-              projects={projects}
-              manuscripts={manuscripts}
-              outputs={outputs}
-              onNavigate={setActiveNav}
-              onSelectProject={setSelectedProjectId}
-              onSelectManuscript={setSelectedManuscriptId}
-              onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
-            />
-          )}
+            {activeNav === 'dashboard' && (
+              <ExecutiveDashboardView
+                activeAccount={activeAccount}
+                dashboardSummary={dashboardSummary}
+                projects={projects}
+                manuscripts={manuscripts}
+                outputs={outputs}
+                onNavigate={setActiveNav}
+                onSelectProject={setSelectedProjectId}
+                onSelectManuscript={setSelectedManuscriptId}
+                onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
+              />
+            )}
 
-          {activeNav === 'qd402' && (
-            <QD402ModuleView
-              activeAccount={activeAccount}
-              projects={projects}
-              selectedProjectId={selectedProjectId}
-              onSelectProject={setSelectedProjectId}
-              onCreateProject={handleCreateProject}
-              onUpdateProject={handleUpdateProject}
-              onUpdateChecklistItem={handleUpdateChecklistItem}
-              onAdvanceStage={handleAdvanceProjectStage}
-              onRequestRevision={handleRequestProjectRevision}
-              onSyncToJournal={handleSyncProjectToJournal}
-              onRejectProject={handleRejectProject}
-              onWithdrawProject={handleWithdrawProject}
-              onOpenLinkedManuscript={(msId) => {
-                setSelectedManuscriptId(msId);
-                setActiveNav('journal');
-              }}
-              onConfirmProposal={handleConfirmProposal}
-              onRejectProposal={handleRejectProposal}
-              onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
-            />
-          )}
+            {activeNav === 'qd402' && (
+              <QD402ModuleView
+                activeAccount={activeAccount}
+                projects={projects}
+                selectedProjectId={selectedProjectId}
+                onSelectProject={setSelectedProjectId}
+                onCreateProject={handleCreateProject}
+                onUpdateProject={handleUpdateProject}
+                onUpdateChecklistItem={handleUpdateChecklistItem}
+                onAdvanceStage={handleAdvanceProjectStage}
+                onRequestRevision={handleRequestProjectRevision}
+                onRequestExtension={handleRequestExtension}
+                onDecideExtension={handleDecideExtension}
+                onSyncToJournal={handleSyncProjectToJournal}
+                onRejectProject={handleRejectProject}
+                onWithdrawProject={handleWithdrawProject}
+                onOpenLinkedManuscript={(msId) => {
+                  setSelectedManuscriptId(msId);
+                  setActiveNav('journal');
+                }}
+                onConfirmProposal={handleConfirmProposal}
+                onRejectProposal={handleRejectProposal}
+                onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
+              />
+            )}
 
-          {activeNav === 'journal' && (
-            <JournalModuleView
-              activeAccount={activeAccount}
-              manuscripts={manuscripts}
-              reviewers={reviewers}
-              selectedManuscriptId={selectedManuscriptId}
-              onSelectManuscript={setSelectedManuscriptId}
-              onCreateManuscript={handleCreateManuscript}
-              onUpdateManuscript={handleUpdateManuscript}
-              onUpdateStep={handleUpdateJournalStep}
-              onAssignReviewer={handleAssignReviewer}
-              onSyncDoiToProject={handleSyncDoiToProject}
-              onRejectManuscript={handleRejectManuscript}
-              onWithdrawManuscript={handleWithdrawManuscript}
-              onCreateReviewer={handleCreateReviewer}
-              onDeleteReviewer={handleDeleteReviewer}
-              onConfirmProposal={handleConfirmProposal}
-              onRejectProposal={handleRejectProposal}
-              onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
-            />
-          )}
+            {activeNav === 'journal' && (
+              <JournalModuleView
+                activeAccount={activeAccount}
+                manuscripts={manuscripts}
+                reviewers={reviewers}
+                selectedManuscriptId={selectedManuscriptId}
+                onSelectManuscript={setSelectedManuscriptId}
+                onCreateManuscript={handleCreateManuscript}
+                onUpdateManuscript={handleUpdateManuscript}
+                onUpdateStep={handleUpdateJournalStep}
+                onAssignReviewer={handleAssignReviewer}
+                onUnassignReviewer={handleUnassignReviewer}
+                onSaveReviewSynthesis={handleSaveReviewSynthesis}
+                onSyncDoiToProject={handleSyncDoiToProject}
+                onRejectManuscript={handleRejectManuscript}
+                onWithdrawManuscript={handleWithdrawManuscript}
+                onCreateReviewer={handleCreateReviewer}
+                onUpdateReviewer={handleUpdateReviewer}
+                onDeleteReviewer={handleDeleteReviewer}
+                onConfirmProposal={handleConfirmProposal}
+                onRejectProposal={handleRejectProposal}
+                onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
+              />
+            )}
 
-          {activeNav === 'qd287_hemis' && (
-            <QD287HemisView
-              activeAccount={activeAccount}
-              outputs={outputs}
-              onAddOutput={handleAddOutput}
-              onApproveOutput={handleApproveOutput}
-              onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
-            />
-          )}
+            {activeNav === 'qd287_hemis' && (
+              <QD287HemisView
+                activeAccount={activeAccount}
+                outputs={outputs}
+                onAddOutput={handleAddOutput}
+                onUpdateOutput={handleUpdateOutput}
+                onApproveOutput={handleApproveOutput}
+                onRejectOutput={handleRejectOutput}
+                onDeleteOutput={handleDeleteOutput}
+                onAiCompleted={() => scheduleRefresh(activeAccount, 200)}
+              />
+            )}
 
-          {activeNav === 'ai_governance' && (
-            <AIGovernanceView
-              activeAccount={activeAccount}
-              projects={projects}
-              manuscripts={manuscripts}
-              reviewers={reviewers}
-              auditLogs={auditLogs}
-              aiRuns={aiRuns}
-              aiProposals={aiProposals}
-              onConfirmProposal={handleConfirmProposal}
-              onRejectProposal={handleRejectProposal}
-              onMcpCompleted={() => scheduleRefresh(activeAccount, 200)}
-            />
-          )}
+            {activeNav === 'ai_governance' && (
+              <AIGovernanceView
+                activeAccount={activeAccount}
+                projects={projects}
+                manuscripts={manuscripts}
+                reviewers={reviewers}
+                auditLogs={auditLogs}
+                aiRuns={aiRuns}
+                aiProposals={aiProposals}
+                onConfirmProposal={handleConfirmProposal}
+                onRejectProposal={handleRejectProposal}
+                onMcpCompleted={() => scheduleRefresh(activeAccount, 200)}
+              />
+            )}
 
-          {activeNav === 'admin_console' && (
-            <AdminConsoleView
-              activeAccount={activeAccount}
-              reviewers={reviewers}
-              onCreateReviewer={handleCreateReviewer}
-              onDeleteReviewer={handleDeleteReviewer}
-              onNotify={showToast}
-            />
-          )}
+            {activeNav === 'admin_console' && (
+              <AdminConsoleView
+                activeAccount={activeAccount}
+                reviewers={reviewers}
+                onCreateReviewer={handleCreateReviewer}
+                onUpdateReviewer={handleUpdateReviewer}
+                onDeleteReviewer={handleDeleteReviewer}
+                onNotify={showToast}
+              />
+            )}
 
-          {activeNav === 'user_guide' && (
-            <UserGuideView
-              activeAccount={activeAccount}
-              onNavigate={setActiveNav}
-            />
-          )}
+            {activeNav === 'user_guide' && (
+              <UserGuideView activeAccount={activeAccount} onNavigate={setActiveNav} />
+            )}
           </Suspense>
         </main>
       </div>
 
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        allowedNavs={activeAccount.allowedNavs}
+        projects={projects}
+        manuscripts={manuscripts}
+        outputs={outputs}
+        onNavigate={setActiveNav}
+        onSelectProject={setSelectedProjectId}
+        onSelectManuscript={setSelectedManuscriptId}
+      />
+
       {pwModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-[#171715]/35 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="change-password-title"
         >
-          <div className="bg-white border border-slate-200 rounded-xl w-full max-w-md overflow-hidden shadow-lg">
-            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h2 id="change-password-title" className="text-sm font-bold text-slate-900">
+          <div className="ledger-sheet border-[var(--line-strong)] w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-[var(--line)] flex items-center justify-between">
+              <h2 id="change-password-title" className="font-editorial text-[22px] text-[var(--ink)]">
                 Đổi mật khẩu tài khoản
               </h2>
               <button
                 type="button"
                 onClick={() => setPwModalOpen(false)}
-                className="p-1 text-slate-400 hover:text-slate-700"
+                className="w-9 h-9 inline-flex items-center justify-center text-[var(--muted)] hover:text-[var(--ink)] rounded-[6px] cursor-pointer"
                 aria-label="Đóng"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <form onSubmit={handleChangePasswordSubmit} className="p-5 space-y-3.5">
+            <form onSubmit={handleChangePasswordSubmit} className="p-6 space-y-4">
               <div>
-                <label htmlFor="cur-pw" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="cur-pw" className="field-label">
                   Mật khẩu hiện tại
                 </label>
                 <input
@@ -914,61 +1116,53 @@ export default function App() {
                   autoComplete="current-password"
                   value={currentPw}
                   onChange={(e) => setCurrentPw(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#1E3A8A]"
+                  className="field-input"
                 />
               </div>
 
               <div>
-                <label htmlFor="new-pw" className="block text-xs font-medium text-slate-700 mb-1">
-                  Mật khẩu mới (tối thiểu 10 ký tự)
+                <label htmlFor="new-pw" className="field-label">
+                  Mật khẩu mới (tối thiểu 8 ký tự)
                 </label>
                 <input
                   id="new-pw"
                   type="password"
                   required
-                  minLength={10}
+                  minLength={8}
                   autoComplete="new-password"
                   value={newPw}
                   onChange={(e) => setNewPw(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#1E3A8A]"
+                  className="field-input"
                 />
               </div>
 
               <div>
-                <label htmlFor="confirm-pw" className="block text-xs font-medium text-slate-700 mb-1">
+                <label htmlFor="confirm-pw" className="field-label">
                   Nhập lại mật khẩu mới
                 </label>
                 <input
                   id="confirm-pw"
                   type="password"
                   required
-                  minLength={10}
+                  minLength={8}
                   autoComplete="new-password"
                   value={confirmPw}
                   onChange={(e) => setConfirmPw(e.target.value)}
-                  className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-[#1E3A8A]"
+                  className="field-input"
                 />
               </div>
 
-              {pwError && (
-                <div className="p-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
-                  {pwError}
-                </div>
-              )}
+              {pwError && <div className="callout-ledger callout-ledger--danger">{pwError}</div>}
 
               <div className="flex items-center justify-end gap-2 pt-2">
                 <button
                   type="button"
                   onClick={() => setPwModalOpen(false)}
-                  className="px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
+                  className="btn-secondary"
                 >
                   Hủy
                 </button>
-                <button
-                  type="submit"
-                  disabled={pwSaving}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-[#1E3A8A] rounded-lg hover:bg-[#172D6B] disabled:opacity-60"
-                >
+                <button type="submit" disabled={pwSaving} className="btn-primary">
                   {pwSaving ? 'Đang cập nhật...' : 'Lưu mật khẩu mới'}
                 </button>
               </div>

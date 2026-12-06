@@ -14,6 +14,8 @@ public interface JournalManuscriptRepository extends JpaRepository<JournalManusc
 
     List<JournalManuscriptEntity> findAllByDeletedFalseOrderByIdDesc();
 
+    List<JournalManuscriptEntity> findAllByOwnerUsernameIgnoreCaseAndDeletedFalseOrderByIdDesc(String ownerUsername);
+
     Optional<JournalManuscriptEntity> findByIdAndDeletedFalse(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

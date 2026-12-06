@@ -1,6 +1,8 @@
 package com.tvu.research.service;
 
+import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateResearchOutputRequest;
+import com.tvu.research.dto.request.UpdateResearchOutputRequest;
 import com.tvu.research.dto.response.ResearchOutputResponse;
 import com.tvu.research.entity.enums.HemisSheet;
 
@@ -12,7 +14,13 @@ public interface IQd287HemisService {
 
     ResearchOutputResponse createOutput(CreateResearchOutputRequest request);
 
+    ResearchOutputResponse updateOutput(Long id, UpdateResearchOutputRequest request);
+
     ResearchOutputResponse approveOutput(Long id);
 
-    byte[] exportHemisCsv(HemisSheet sheet);
+    ResearchOutputResponse rejectOutput(Long id, CloseRecordRequest request);
+
+    void deleteOutput(Long id);
+
+    byte[] exportHemisCsv(HemisSheet sheet, Integer year);
 }

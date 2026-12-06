@@ -3,9 +3,12 @@ package com.tvu.research.controller;
 import com.tvu.research.dto.ApiResponse;
 import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateProjectRequest;
+import com.tvu.research.dto.request.ExtensionDecisionRequest;
+import com.tvu.research.dto.request.ExtensionRequestDto;
 import com.tvu.research.dto.request.ProjectDecisionRequest;
 import com.tvu.research.dto.request.UpdateChecklistItemRequest;
 import com.tvu.research.dto.request.UpdateProjectRequest;
+import com.tvu.research.dto.response.AuditLogResponse;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ResearchProjectResponse;
 import com.tvu.research.security.RoleConstants;
@@ -84,8 +87,37 @@ public class ResearchProjectController {
             @PathVariable Long id,
             @Valid @RequestBody(required = false) ProjectDecisionRequest request
     ) {
-        String note = request != null ? request.getNote() : null;
-        return ResponseEntity.ok(ApiResponse.ok("Đã phê duyệt chuyển giai đoạn đề tài", projectService.advanceStage(id, note)));
+        return ResponseEntity.ok(ApiResponse.ok("Đã phê duyệt chuyển giai đoạn đề tài", projectService.advanceStage(id, request)));
+    }
+
+    @Operation(summary = "Request deadline extension for a QĐ 402 project (owning PI or Research Manager)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @PostMapping("/{id}/request-extension")
+    public ResponseEntity<ApiResponse<ResearchProjectResponse>> requestExtension(
+            @PathVariable Long id,
+            @Valid @RequestBody ExtensionRequestDto request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã gửi đề nghị gia hạn đề tài", projectService.requestExtension(id, request)));
+    }
+
+    @Operation(summary = "Approve or reject a pending deadline extension (Research Manager or Executive Board)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_OR_EXEC)
+    @PostMapping("/{id}/decide-extension")
+    public ResponseEntity<ApiResponse<ResearchProjectResponse>> decideExtension(
+            @PathVariable Long id,
+            @Valid @RequestBody ExtensionDecisionRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok(
+                request.isApprove() ? "Đã phê duyệt gia hạn đề tài" : "Đã từ chối đề nghị gia hạn",
+                projectService.decideExtension(id, request)
+        ));
+    }
+
+    @Operation(summary = "Get per-project chronological decision timeline (PI IDOR protected)")
+    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @GetMapping("/{id}/timeline")
+    public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getTimeline(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(projectService.getTimeline(id)));
     }
 
     @Operation(summary = "Request dossier revision using Form TMP-04 (Research Manager only)")

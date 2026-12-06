@@ -2,26 +2,40 @@ package com.tvu.research.service.impl;
 
 import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateProjectRequest;
+import com.tvu.research.dto.request.ExtensionDecisionRequest;
+import com.tvu.research.dto.request.ExtensionRequestDto;
+import com.tvu.research.dto.request.ProjectDecisionRequest;
 import com.tvu.research.dto.request.UpdateChecklistItemRequest;
 import com.tvu.research.dto.request.UpdateProjectRequest;
+import com.tvu.research.dto.response.AuditLogResponse;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ResearchProjectResponse;
 import com.tvu.research.entity.JournalManuscriptEntity;
 import com.tvu.research.entity.ProjectChecklistItemEntity;
+import com.tvu.research.entity.ResearchOutputEntity;
 import com.tvu.research.entity.ResearchProjectEntity;
+import com.tvu.research.entity.UserEntity;
+import com.tvu.research.entity.enums.AuthorRole;
 import com.tvu.research.entity.enums.ChecklistStatus;
+import com.tvu.research.entity.enums.HemisSheet;
+import com.tvu.research.entity.enums.OutputStatus;
+import com.tvu.research.entity.enums.Qd287Category;
 import com.tvu.research.entity.enums.Qd402Stage;
 import com.tvu.research.entity.enums.RecordLifecycleStatus;
 import com.tvu.research.entity.enums.UserRole;
 import com.tvu.research.exception.BusinessRuleException;
 import com.tvu.research.exception.ResourceNotFoundException;
+import com.tvu.research.repository.AuditLogRepository;
 import com.tvu.research.repository.JournalManuscriptRepository;
+import com.tvu.research.repository.ResearchOutputRepository;
 import com.tvu.research.repository.ResearchProjectRepository;
+import com.tvu.research.repository.UserRepository;
 import com.tvu.research.security.SecurityUtils;
 import com.tvu.research.security.UserPrincipal;
 import com.tvu.research.service.IAuditService;
 import com.tvu.research.service.IProjectService;
 import com.tvu.research.util.JsonListUtil;
+import com.tvu.research.util.Qd287CalculatorUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -42,6 +56,9 @@ public class ProjectServiceImpl implements IProjectService {
 
     private final ResearchProjectRepository projectRepository;
     private final JournalManuscriptRepository manuscriptRepository;
+    private final ResearchOutputRepository outputRepository;
+    private final UserRepository userRepository;
+    private final AuditLogRepository auditLogRepository;
     private final IAuditService auditService;
 
     @Override
@@ -49,12 +66,9 @@ public class ProjectServiceImpl implements IProjectService {
     public List<ResearchProjectResponse> listProjects(boolean mineOnly) {
         UserPrincipal current = SecurityUtils.currentUser();
         boolean restrictToOwner = mineOnly || current.getRole() == UserRole.PI;
-        List<ResearchProjectEntity> list = projectRepository.findAllByDeletedFalseOrderByIdDesc();
-        if (restrictToOwner) {
-            list = list.stream()
-                    .filter(p -> isOwnedBy(p, current))
-                    .toList();
-        }
+        List<ResearchProjectEntity> list = restrictToOwner
+                ? projectRepository.findAllByOwnerUsernameIgnoreCaseAndDeletedFalseOrderByIdDesc(current.getUsername())
+                : projectRepository.findAllByDeletedFalseOrderByIdDesc();
         return list.stream().map(ResearchProjectResponse::from).toList();
     }
 
@@ -96,6 +110,12 @@ public class ProjectServiceImpl implements IProjectService {
         }
         if (request.getBudgetMillions() != null) {
             project.setBudgetMillions(request.getBudgetMillions());
+        }
+        if (request.getDeadlineDate() != null && current.getRole() != UserRole.PI) {
+            if (request.getDeadlineDate().isBefore(project.getStartDate())) {
+                throw new BusinessRuleException("Hạn mốc hoàn thành không được nhỏ hơn ngày bắt đầu.");
+            }
+            project.setDeadlineDate(request.getDeadlineDate());
         }
         if (request.getRawDossierText() != null) {
             project.setRawDossierText(request.getRawDossierText().trim());
@@ -210,6 +230,14 @@ public class ProjectServiceImpl implements IProjectService {
     @Override
     @Transactional
     public ResearchProjectResponse advanceStage(Long projectId, String note) {
+        ProjectDecisionRequest req = new ProjectDecisionRequest();
+        req.setNote(note);
+        return advanceStage(projectId, req);
+    }
+
+    @Override
+    @Transactional
+    public ResearchProjectResponse advanceStage(Long projectId, ProjectDecisionRequest request) {
         ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
         ensureProjectActive(project);
@@ -218,6 +246,36 @@ public class ProjectServiceImpl implements IProjectService {
         Qd402Stage nextStage = currentStage.nextStage()
                 .orElseThrow(() -> new BusinessRuleException("Đề tài " + project.getCode() + " đã ở giai đoạn cuối (Lưu trữ)."));
 
+        if (nextStage == Qd402Stage.NGHIEM_THU) {
+            boolean hasCoreFailures = project.getChecklistItems().stream()
+                    .filter(i -> !"c7".equalsIgnoreCase(i.getItemCode()))
+                    .anyMatch(i -> i.getStatus() == ChecklistStatus.CHUA_DAT);
+            if (hasCoreFailures) {
+                throw new BusinessRuleException(
+                        "Không thể chuyển sang Nghiệm thu khi còn thành phần hồ sơ QĐ 402 (mục 1–6) ở trạng thái Chưa đạt."
+                );
+            }
+            if (request != null && StringUtils.hasText(request.getAcceptanceGrade())) {
+                project.setAcceptanceGrade(request.getAcceptanceGrade().trim());
+            } else if (!StringUtils.hasText(project.getAcceptanceGrade())) {
+                project.setAcceptanceGrade("Đạt");
+            }
+            if (request != null && StringUtils.hasText(request.getCouncilDecisionCode())) {
+                project.setCouncilDecisionCode(request.getCouncilDecisionCode().trim());
+            }
+        }
+
+        if (nextStage == Qd402Stage.LUU_TRU) {
+            boolean allPassed = project.getChecklistItems().stream()
+                    .allMatch(i -> i.getStatus() == ChecklistStatus.DAT);
+            if (!allPassed) {
+                throw new BusinessRuleException(
+                        "Cần hoàn tất Đạt cả 07 thành phần hồ sơ QĐ 402 trước khi chuyển sang Lưu trữ."
+                );
+            }
+        }
+
+        String note = request != null ? request.getNote() : null;
         String effectiveNote = StringUtils.hasText(note)
                 ? note.trim()
                 : "Phê duyệt chuyển sang giai đoạn " + nextStage.getLabel() + ".";
@@ -226,13 +284,129 @@ public class ProjectServiceImpl implements IProjectService {
         project.setHumanApprovalNote(effectiveNote);
         ResearchProjectEntity saved = projectRepository.save(project);
 
+        if (nextStage == Qd402Stage.NGHIEM_THU || nextStage == Qd402Stage.LUU_TRU) {
+            syncProjectToSheetNv(saved);
+        }
+
         auditService.record(
                 "Đề tài QĐ 402",
                 saved.getCode(),
-                "Đề xuất chuyển giai đoạn từ \"" + currentStage.getLabel() + "\" sang \"" + nextStage.getLabel() + "\".",
+                "Phê duyệt chuyển giai đoạn từ \"" + currentStage.getLabel() + "\" sang \"" + nextStage.getLabel() + "\""
+                        + (StringUtils.hasText(saved.getAcceptanceGrade()) && nextStage == Qd402Stage.NGHIEM_THU
+                        ? " (Xếp loại: " + saved.getAcceptanceGrade() + ")" : "") + ".",
                 effectiveNote
         );
         return ResearchProjectResponse.from(saved);
+    }
+
+    private void syncProjectToSheetNv(ResearchProjectEntity project) {
+        ResearchOutputEntity existing = outputRepository.findBySourceProjectIdAndDeletedFalse(project.getId()).orElse(null);
+        if (existing != null && existing.getStatus() == OutputStatus.DA_THAM_DINH) {
+            return;
+        }
+        String lecturerCode = userRepository.findByUsernameIgnoreCaseAndDeletedFalse(project.getOwnerUsername())
+                .map(UserEntity::getLecturerCode)
+                .filter(StringUtils::hasText)
+                .orElse("GV-TVU-" + project.getCode().substring(Math.max(0, project.getCode().length() - 2)));
+        Qd287Category category = Qd287Category.UNIVERSITY_PROJECT;
+        ResearchOutputEntity output = existing != null
+                ? existing
+                : ResearchOutputEntity.builder()
+                        .sourceProjectId(project.getId())
+                        .ownerUsername(project.getOwnerUsername())
+                        .status(OutputStatus.CHO_THAM_DINH)
+                        .build();
+        output.setLecturerName(project.getPrincipalInvestigator());
+        output.setLecturerCode(lecturerCode);
+        output.setUnit(project.getUnit());
+        output.setTitle(project.getTitle());
+        output.setCategory(category);
+        output.setBaseHours(category.getBaseHours());
+        output.setTotalAuthors(1);
+        output.setAuthorRole(AuthorRole.LEAD);
+        output.setConvertedHours(Qd287CalculatorUtil.calculateHours(category, 1, AuthorRole.LEAD));
+        output.setPublicationYear(LocalDate.now(VN_ZONE).getYear());
+        output.setEvidenceCode(StringUtils.hasText(project.getCouncilDecisionCode())
+                ? project.getCouncilDecisionCode()
+                : "Nghiệm thu " + project.getCode() + (StringUtils.hasText(project.getAcceptanceGrade()) ? " (" + project.getAcceptanceGrade() + ")" : ""));
+        output.setHemisSheet(HemisSheet.NV);
+        output.setSourceOrigin("Đề tài QĐ 402");
+        if (output.getStatus() == null) {
+            output.setStatus(OutputStatus.CHO_THAM_DINH);
+        }
+        outputRepository.save(output);
+    }
+
+    @Override
+    @Transactional
+    public ResearchProjectResponse requestExtension(Long projectId, ExtensionRequestDto request) {
+        UserPrincipal current = SecurityUtils.currentUser();
+        ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
+        if (project.getStage() == Qd402Stage.LUU_TRU) {
+            throw new BusinessRuleException("Đề tài đã hoàn tất Lưu trữ, không thể xin gia hạn.");
+        }
+        if (current.getRole() == UserRole.PI && !isOwnedBy(project, current)) {
+            throw new AccessDeniedException("Chủ nhiệm đề tài chỉ được xin gia hạn cho đề tài của chính mình.");
+        }
+        if (!request.getRequestedDeadlineDate().isAfter(project.getDeadlineDate())) {
+            throw new BusinessRuleException("Ngày đề xuất gia hạn phải lớn hơn hạn mốc hiện tại (" + project.getDeadlineDate() + ").");
+        }
+        project.setExtensionRequestedDate(request.getRequestedDeadlineDate());
+        project.setExtensionReason(request.getReason().trim());
+        project.setExtensionStatus("PENDING");
+        ResearchProjectEntity saved = projectRepository.save(project);
+        auditService.record(
+                "Đề tài QĐ 402",
+                saved.getCode(),
+                "Đề nghị gia hạn thời gian thực hiện đến " + request.getRequestedDeadlineDate(),
+                request.getReason().trim()
+        );
+        return ResearchProjectResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public ResearchProjectResponse decideExtension(Long projectId, ExtensionDecisionRequest request) {
+        ResearchProjectEntity project = projectRepository.findByIdForUpdate(projectId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + projectId));
+        ensureProjectActive(project);
+        if (!"PENDING".equalsIgnoreCase(project.effectiveExtensionStatus()) || project.getExtensionRequestedDate() == null) {
+            throw new BusinessRuleException("Đề tài " + project.getCode() + " không có đề nghị gia hạn nào đang chờ duyệt.");
+        }
+        LocalDate requestedDate = project.getExtensionRequestedDate();
+        String decisionNote = StringUtils.hasText(request.getNote())
+                ? request.getNote().trim()
+                : (request.isApprove() ? "Chấp thuận gia hạn hạn mốc đến " + requestedDate : "Không chấp thuận đề nghị gia hạn.");
+        if (request.isApprove()) {
+            project.setDeadlineDate(requestedDate);
+            project.setExtensionCount(project.effectiveExtensionCount() + 1);
+            project.setExtensionStatus("APPROVED");
+        } else {
+            project.setExtensionStatus("REJECTED");
+        }
+        project.setExtensionRequestedDate(null);
+        project.setHumanApprovalNote(decisionNote);
+        ResearchProjectEntity saved = projectRepository.save(project);
+        auditService.record(
+                "Đề tài QĐ 402",
+                saved.getCode(),
+                request.isApprove()
+                        ? "Phê duyệt gia hạn hạn mốc đề tài đến " + requestedDate
+                        : "Từ chối đề nghị gia hạn đề tài",
+                decisionNote
+        );
+        return ResearchProjectResponse.from(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AuditLogResponse> getTimeline(Long projectId) {
+        ResearchProjectResponse project = getProject(projectId);
+        return auditLogRepository.findTimelineByRecordCode(project.getCode()).stream()
+                .map(AuditLogResponse::from)
+                .toList();
     }
 
     @Override

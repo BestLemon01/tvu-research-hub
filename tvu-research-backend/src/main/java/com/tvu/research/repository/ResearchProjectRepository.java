@@ -17,6 +17,9 @@ public interface ResearchProjectRepository extends JpaRepository<ResearchProject
     List<ResearchProjectEntity> findAllByDeletedFalseOrderByIdDesc();
 
     @EntityGraph(attributePaths = "checklistItems")
+    List<ResearchProjectEntity> findAllByOwnerUsernameIgnoreCaseAndDeletedFalseOrderByIdDesc(String ownerUsername);
+
+    @EntityGraph(attributePaths = "checklistItems")
     Optional<ResearchProjectEntity> findByIdAndDeletedFalse(Long id);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

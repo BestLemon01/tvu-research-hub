@@ -1,7 +1,9 @@
 package com.tvu.research.controller;
 
 import com.tvu.research.dto.ApiResponse;
+import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateResearchOutputRequest;
+import com.tvu.research.dto.request.UpdateResearchOutputRequest;
 import com.tvu.research.dto.response.ResearchOutputResponse;
 import com.tvu.research.entity.enums.HemisSheet;
 import com.tvu.research.security.RoleConstants;
@@ -46,6 +48,16 @@ public class Qd287HemisController {
                 .body(ApiResponse.created("Đã khai báo sản phẩm KH&CN chờ thẩm định", qd287HemisService.createOutput(request)));
     }
 
+    @Operation(summary = "Update an unapproved research output (owning PI or Research Manager)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<ResearchOutputResponse>> update(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateResearchOutputRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã cập nhật khai báo sản phẩm QĐ 287", qd287HemisService.updateOutput(id, request)));
+    }
+
     @Operation(summary = "Approve research output QĐ 287 hours (Research Manager only)")
     @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
     @PostMapping("/{id}/approve")
@@ -53,12 +65,34 @@ public class Qd287HemisController {
         return ResponseEntity.ok(ApiResponse.ok("Đã thẩm định đạt giờ NCKH QĐ 287", qd287HemisService.approveOutput(id)));
     }
 
-    @Operation(summary = "Export HEMIS CSV with UTF-8 BOM and formula-injection defense")
+    @Operation(summary = "Reject / request correction on a pending QĐ 287 output (Research Manager only)")
+    @PreAuthorize(RoleConstants.HAS_RESEARCH_MANAGER)
+    @PostMapping("/{id}/reject")
+    public ResponseEntity<ApiResponse<ResearchOutputResponse>> reject(
+            @PathVariable Long id,
+            @Valid @RequestBody CloseRecordRequest request
+    ) {
+        return ResponseEntity.ok(ApiResponse.ok("Đã chuyển sang Yêu cầu bổ sung minh chứng", qd287HemisService.rejectOutput(id, request)));
+    }
+
+    @Operation(summary = "Delete a QĐ 287 output (owning PI if unapproved, or Research Manager)")
+    @PreAuthorize(RoleConstants.HAS_PI_OR_RESEARCH)
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
+        qd287HemisService.deleteOutput(id);
+        return ResponseEntity.ok(ApiResponse.ok("Đã xóa bản ghi sản phẩm QĐ 287", null));
+    }
+
+    @Operation(summary = "Export approved HEMIS CSV with UTF-8 BOM and formula-injection defense")
     @PreAuthorize(RoleConstants.HAS_RESEARCH_OR_EXEC)
     @GetMapping("/export-csv")
-    public ResponseEntity<byte[]> exportCsv(@RequestParam(defaultValue = "BBKH") HemisSheet sheet) {
-        byte[] csv = qd287HemisService.exportHemisCsv(sheet);
-        String filename = "HEMIS_TVU_Sheet_" + sheet.name() + "_" + LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).getYear() + ".csv";
+    public ResponseEntity<byte[]> exportCsv(
+            @RequestParam(defaultValue = "BBKH") HemisSheet sheet,
+            @RequestParam(required = false) Integer year
+    ) {
+        byte[] csv = qd287HemisService.exportHemisCsv(sheet, year);
+        int fileYear = year != null ? year : LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).getYear();
+        String filename = "HEMIS_TVU_Sheet_" + sheet.name() + "_" + fileYear + ".csv";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))

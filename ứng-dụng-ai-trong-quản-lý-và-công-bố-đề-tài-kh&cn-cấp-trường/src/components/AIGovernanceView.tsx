@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Activity, Check, Cpu, Play, ShieldCheck, Terminal, UserCheck, X } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Play, Search, X } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import type {
   AiProposalRecord,
@@ -25,44 +25,15 @@ interface AIGovernanceViewProps {
   onMcpCompleted?: () => void;
 }
 
-const PROMPT_CATALOG = [
-  {
-    id: 'sys',
-    title: 'System Instruction Tổng thể (Server-Side Enforced)',
-    badge: 'Backend Guardrail',
-    content: `[ROLE & SAFETY POLICY]
-1. AI CHỈ HỖ TRỢ DỰ THẢO, CON NGƯỜI QUYẾT ĐỊNH: AI không tự ghi DB hay phê duyệt kết quả.
-2. PII GUARD BẮT BUỘC: PiiGuardUtil che SĐT, email, CCCD, STK trước khi gửi mô hình bên ngoài.
-3. CHỐNG PROMPT INJECTION: Mọi dữ liệu người dùng được cô lập trong <UNTRUSTED_DATA> và quét cờ can thiệp.
-4. VALIDATE JSON SCHEMA: Đầu ra LLM bắt buộc qua Jackson + kiểm tra khóa chuẩn trước khi trả UI.`,
-  },
-  {
-    id: '2.1',
-    title: 'Prompt 2.1 — Rà soát Hồ sơ QĐ 402 (dry_run → Proposal)',
-    badge: 'Phân hệ 1',
-    content: `Backend đọc thuyết minh từ DB/upload (.docx/.pdf), che PII, kiểm tra 07 thành phần và tạo AiProposalEntity (PENDING). Khi Quản lý NCKH bấm confirm=true, checklist và ghi chú đề tài mới được ghi vào DB.`,
-  },
-  {
-    id: '2.2',
-    title: 'Prompt 2.2 — Sơ loại Bản thảo & COI Deterministic (Tạp chí 12 bước)',
-    badge: 'Phân hệ 2',
-    content: `Backend tự chạy CoiCheckerUtil (chuẩn hóa học vị GS/PGS/TS/ThS + đơn vị công tác) và đối chiếu Crossref DOI API, AI chỉ tóm tắt và soạn thư biên tập.`,
-  },
-  {
-    id: '2.3',
-    title: 'Prompt 2.3 — Đối soát QĐ 287 & HEMIS (Server Calculator)',
-    badge: 'QĐ 287 & HEMIS',
-    content: `Giờ NCKH được Qd287CalculatorUtil tính 100% deterministic trên máy chủ; xuất CSV có UTF-8 BOM + chống CSV Formula Injection.`,
-  },
-  {
-    id: '2.4',
-    title: 'Prompt 2.4 — Trợ lý Điều hành BGH (Live DB Snapshot)',
-    badge: 'Ban Giám hiệu',
-    content: `Backend tự truy vấn DashboardService tính quá hạn theo ngày thật và tổng hợp 03 chỉ đạo ưu tiên.`,
-  },
-];
-
 type McpPresetId = 'list' | 'coi' | 'doi' | 'qd402';
+
+function formatPayloadPreview(raw: string): string {
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+}
 
 export function AIGovernanceView({
   activeAccount,
@@ -76,8 +47,15 @@ export function AIGovernanceView({
   onRejectProposal,
   onMcpCompleted,
 }: AIGovernanceViewProps) {
-  const [activePromptId, setActivePromptId] = useState('sys');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'CONFIRMED' | 'REJECTED'>(
+    'ALL',
+  );
+  const [moduleFilter, setModuleFilter] = useState<'ALL' | 'QD402' | 'JOURNAL'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [expandedProposalId, setExpandedProposalId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  const [showMcpTools, setShowMcpTools] = useState(false);
   const [mcpRunning, setMcpRunning] = useState<McpPresetId | null>(null);
   const [mcpOutput, setMcpOutput] = useState<McpRpcResponse | null>(null);
   const [mcpError, setMcpError] = useState<string | null>(null);
@@ -99,7 +77,7 @@ export function AIGovernanceView({
       label: 'tools/list',
       method: 'tools/list',
       params: {},
-      desc: 'Liệt kê các công cụ MCP backend đăng ký sẵn',
+      desc: 'Liệt kê các công cụ kiểm tra tự động đã đăng ký',
     },
     {
       id: 'coi',
@@ -115,8 +93,8 @@ export function AIGovernanceView({
       disabled: !firstMs || !firstRev,
       desc:
         firstMs && firstRev
-          ? `Kiểm COI deterministic (${firstMs.code} ↔ ${firstRev.name})`
-          : 'Cần có ít nhất 01 bản thảo và 01 chuyên gia phản biện trong CSDL',
+          ? `Kiểm tra COI (${firstMs.code} ↔ ${firstRev.name})`
+          : 'Cần có ít nhất 01 bản thảo và 01 chuyên gia phản biện',
     },
     {
       id: 'doi',
@@ -126,7 +104,7 @@ export function AIGovernanceView({
         name: 'crossref.verify_doi',
         arguments: { doi: '10.1038/nature12373' },
       },
-      desc: 'Xác thực DOI thực tế qua Crossref REST API',
+      desc: 'Tra cứu và xác thực mã DOI trực tiếp trên Crossref',
     },
     {
       id: 'qd402',
@@ -138,13 +116,10 @@ export function AIGovernanceView({
       },
       disabled: !firstProject,
       desc: firstProject
-        ? `Dry-run AI kiểm tra ${firstProject.code} (tạo PENDING proposal)`
-        : 'Cần có ít nhất 01 đề tài QĐ 402 trong CSDL',
+        ? `Chạy kiểm tra thử hồ sơ ${firstProject.code}`
+        : 'Cần có ít nhất 01 đề tài QĐ 402',
     },
   ];
-
-  const selectedPrompt =
-    PROMPT_CATALOG.find((p) => p.id === activePromptId) ?? PROMPT_CATALOG[0];
 
   const canDecide = (module: string) =>
     (module === 'QD402' && activeAccount.permissions.canApproveProjectStage) ||
@@ -173,290 +148,346 @@ export function AIGovernanceView({
         onMcpCompleted?.();
       }
     } catch (err) {
-      setMcpError(err instanceof Error ? err.message : 'Gọi MCP thất bại.');
+      setMcpError(err instanceof Error ? err.message : 'Thực thi công cụ thất bại.');
     } finally {
       setMcpRunning(null);
     }
   };
 
+  const q = searchQuery.trim().toLowerCase();
+  const filteredProposals = aiProposals.filter((p) => {
+    if (statusFilter !== 'ALL' && p.status !== statusFilter) return false;
+    if (moduleFilter !== 'ALL' && p.targetModule !== moduleFilter) return false;
+    if (
+      q &&
+      !`${p.targetCode} ${p.summary} ${p.createdBy} ${p.proposalType}`.toLowerCase().includes(q)
+    ) {
+      return false;
+    }
+    return true;
+  });
+
+  const filteredLogs = auditLogs.filter((l) => {
+    if (!q) return true;
+    return `${l.recordCode} ${l.module} ${l.actor} ${l.aiProposalSummary} ${l.humanAction}`
+      .toLowerCase()
+      .includes(q);
+  });
+
   const pendingCount = aiProposals.filter((p) => p.status === 'PENDING').length;
 
   return (
-    <div className="space-y-6">
-      {/* Compact 3-pillar summary strip — single unified surface */}
-      <section className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200">
-        <div className="p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A]">
-            <ShieldCheck className="w-4 h-4" />
-            <span>1. AI Dry-Run, Con người Confirm</span>
-          </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            AI chỉ tạo <code className="font-mono">ai_proposals</code> ở trạng thái <code className="font-mono">PENDING</code>. Dữ liệu chỉ thay đổi khi cán bộ đúng vai trò xác nhận.
+    <div className="space-y-7">
+      {/* View Header */}
+      <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
+        <div>
+          <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
+            Đề xuất AI &amp; Nhật ký thẩm định
+          </h1>
+          <p className="text-[15px] text-[var(--muted)] mt-1">
+            Mọi đề xuất AI chỉ có hiệu lực sau khi cán bộ xem nội dung và phê duyệt.
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setShowMcpTools((v) => !v)}
+          className="btn-secondary shrink-0"
+        >
+          <span>{showMcpTools ? 'Ẩn công cụ MCP' : 'Công cụ kiểm tra MCP'}</span>
+        </button>
+      </div>
 
-        <div className="p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A]">
-            <ShieldCheck className="w-4 h-4" />
-            <span>2. PII Guard &amp; Prompt Injection</span>
-          </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            SĐT, email, CCCD, STK bị che tự động ở backend trước khi gửi LLM; dữ liệu người dùng được cô lập trong <code className="font-mono">&lt;UNTRUSTED_DATA&gt;</code>.
-          </p>
+      {/* Flat Hairline Filter Row */}
+      <div className="flex flex-wrap items-center gap-3 pb-4 border-b border-[var(--line)]">
+        <div className="relative flex-1 min-w-[220px] max-w-sm">
+          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Lọc mã hồ sơ, người tạo, nội dung..."
+            className="field-input pl-9"
+          />
+        </div>
+        <select
+          aria-label="Lọc trạng thái đề xuất"
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+          className="field-input w-auto"
+        >
+          <option value="ALL">Tất cả trạng thái ({aiProposals.length})</option>
+          <option value="PENDING">Chờ duyệt ({pendingCount})</option>
+          <option value="CONFIRMED">Đã áp dụng</option>
+          <option value="REJECTED">Đã từ chối</option>
+        </select>
+        <select
+          aria-label="Lọc phân hệ"
+          value={moduleFilter}
+          onChange={(e) => setModuleFilter(e.target.value as typeof moduleFilter)}
+          className="field-input w-auto"
+        >
+          <option value="ALL">Mọi phân hệ</option>
+          <option value="QD402">Đề tài QĐ 402</option>
+          <option value="JOURNAL">Tạp chí 12 bước</option>
+        </select>
+      </div>
+
+      {/* Proposals Sheet */}
+      <section className="ledger-sheet overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-editorial text-[21px] text-[var(--ink)]">
+            Hàng đợi đề xuất AI ({filteredProposals.length})
+          </h2>
+          <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
+            Chờ duyệt: {pendingCount}
+          </span>
         </div>
 
-        <div className="p-4 space-y-1">
-          <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A]">
-            <ShieldCheck className="w-4 h-4" />
-            <span>3. 100% Deterministic Business Math</span>
-          </div>
-          <p className="text-xs text-slate-600 leading-relaxed">
-            QĐ 287, COI, Crossref DOI, kiểm hạn mốc và CSV HEMIS chạy bằng code Java có JUnit test, không giao LLM tự tính.
-          </p>
-        </div>
-      </section>
-
-      {/* Pending & Historical AI Proposals */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-[#1E3A8A]" />
-            <h2 className="text-sm font-semibold text-slate-900">
-              Hàng đợi Đề xuất AI (Proposals: {aiProposals.length} · Chờ duyệt: {pendingCount})
-            </h2>
-          </div>
-          <span className="text-xs text-slate-500">Yêu cầu con người đúng vai trò xác nhận</span>
-        </div>
-
-        {aiProposals.length === 0 ? (
-          <div className="p-6 text-center text-xs text-slate-500">
-            Chưa có đề xuất AI nào. Chạy rà soát AI ở Phân hệ QĐ 402 hoặc Tạp chí để sinh đề xuất <code className="font-mono">PENDING</code>.
+        {filteredProposals.length === 0 ? (
+          <div className="p-8 text-center text-[15px] text-[var(--muted)]">
+            Không có đề xuất AI nào phù hợp bộ lọc hiện tại.
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
-            {aiProposals.map((p) => (
-              <div key={p.id} className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono font-semibold text-slate-900">#{p.id} · {p.targetCode}</span>
-                    <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[11px]">{p.proposalType}</span>
-                    <span className={`px-1.5 py-0.5 rounded font-mono text-[11px] font-semibold ${
-                      p.status === 'CONFIRMED'
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : p.status === 'REJECTED'
-                          ? 'bg-red-50 text-red-700'
-                          : 'bg-amber-50 text-amber-800'
-                    }`}>
-                      {p.status}
-                    </span>
+          <div className="divide-y divide-[var(--line)]">
+            {filteredProposals.map((p) => {
+              const isExpanded = expandedProposalId === p.id;
+              return (
+                <div key={p.id} className="p-5 space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2.5 text-[13px] text-[var(--muted)]">
+                        <span
+                          className={
+                            p.status === 'CONFIRMED'
+                              ? 'status-dot status-dot--ink'
+                              : p.status === 'REJECTED'
+                                ? 'status-dot status-dot--danger'
+                                : 'status-dot status-dot--action'
+                          }
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono font-medium text-[var(--ink)]">
+                          #{p.id} · {p.targetCode}
+                        </span>
+                        <span className="font-mono">{p.targetModule}</span>
+                        <span>·</span>
+                        <span
+                          className={
+                            p.status === 'REJECTED'
+                              ? 'text-[#9E2A2B] font-medium'
+                              : 'text-[var(--ink)] font-medium'
+                          }
+                        >
+                          {p.status === 'PENDING'
+                            ? 'Chờ duyệt'
+                            : p.status === 'CONFIRMED'
+                              ? 'Đã áp dụng'
+                              : 'Đã từ chối'}
+                        </span>
+                      </div>
+                      <p className="text-[15px] text-[var(--ink)] leading-relaxed">{p.summary}</p>
+                      <div className="flex flex-wrap items-center gap-4 text-[13px] text-[var(--muted)]">
+                        <span>
+                          Tạo bởi <span className="font-mono text-[var(--ink)]">{p.createdBy}</span>
+                        </span>
+                        {p.decidedBy && (
+                          <span>
+                            Xử lý <span className="font-mono text-[var(--ink)]">{p.decidedBy}</span>
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setExpandedProposalId(isExpanded ? null : p.id)}
+                          className="link-draw font-medium text-[var(--action)]"
+                        >
+                          {isExpanded ? (
+                            <ChevronDown className="w-3.5 h-3.5" />
+                          ) : (
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          )}
+                          <span>{isExpanded ? 'Ẩn chi tiết đề xuất' : 'Xem chi tiết đề xuất'}</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {p.status === 'PENDING' && canDecide(p.targetModule) && (
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => void handleDecision(p.id, 'reject')}
+                          className="btn-secondary btn-sm"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                          <span>Từ chối</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === p.id}
+                          onClick={() => void handleDecision(p.id, 'confirm')}
+                          className="btn-secondary btn-sm border-[var(--ink)]/45"
+                        >
+                          <Check className="w-3.5 h-3.5" />
+                          <span>Xác nhận áp dụng</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <p className="text-slate-700">{p.summary}</p>
-                  <p className="text-slate-500">
-                    Tạo bởi: <span className="font-mono">{p.createdBy}</span>
-                    {p.decidedBy ? <> · Xử lý bởi: <span className="font-mono">{p.decidedBy}</span></> : ''}
-                    {p.decisionNote ? ` · Ghi chú: ${p.decisionNote}` : ''}
-                  </p>
+
+                  {isExpanded && (
+                    <pre className="p-4 bg-[#171715] text-[#F4F3EF] rounded-[6px] text-[13px] font-mono overflow-x-auto max-h-64 leading-relaxed">
+                      {formatPayloadPreview(p.payloadJson)}
+                    </pre>
+                  )}
                 </div>
-                {p.status === 'PENDING' && canDecide(p.targetModule) && (
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      type="button"
-                      disabled={busyId === p.id}
-                      onClick={() => void handleDecision(p.id, 'reject')}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 disabled:opacity-50"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                      <span>Từ chối</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === p.id}
-                      onClick={() => void handleDecision(p.id, 'confirm')}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-md hover:bg-emerald-800 disabled:opacity-50"
-                    >
-                      <Check className="w-3.5 h-3.5" />
-                      <span>Xác nhận (confirm=true)</span>
-                    </button>
-                  </div>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>
 
-      {/* Interactive MCP JSON-RPC 2.0 Console */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Cpu className="w-4 h-4 text-[#1E3A8A]" />
-            <h2 className="text-sm font-semibold text-slate-900">
-              MCP JSON-RPC 2.0 Tool Console (<code className="font-mono text-xs">/api/v1/mcp</code>)
+      {showMcpTools && (
+        <section className="ledger-sheet overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="font-editorial text-[21px] text-[var(--ink)]">
+              Công cụ kiểm tra tự động (MCP JSON-RPC)
             </h2>
-          </div>
-          <span className="text-xs text-slate-500">Thực thi trực tiếp các công cụ deterministic mà AI/Agent gọi qua MCP</span>
-        </div>
-
-        <div className="p-4 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
-            {liveMcpPresets.map((preset) => (
-              <button
-                key={preset.id}
-                type="button"
-                disabled={mcpRunning !== null || Boolean(preset.disabled)}
-                onClick={() => void handleRunMcp(preset)}
-                className="text-left p-3 border border-slate-200 rounded-lg hover:border-[#1E3A8A]/50 hover:bg-slate-50 transition-colors disabled:opacity-60"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-semibold text-[#1E3A8A] truncate">
-                    {preset.label}
-                  </span>
-                  <Play className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                </div>
-                <p className="text-[11px] text-slate-600 mt-1 line-clamp-2">{preset.desc}</p>
-              </button>
-            ))}
+            <span className="text-[13px] font-mono text-[var(--muted)]">/api/v1/mcp</span>
           </div>
 
-          {mcpError && (
-            <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
-              {mcpError}
+          <div className="p-5 space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {liveMcpPresets.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={mcpRunning !== null || Boolean(preset.disabled)}
+                  onClick={() => void handleRunMcp(preset)}
+                  className="text-left p-4 border border-[var(--line)] rounded-[8px] hover:border-[var(--ink)]/35 hover:bg-[var(--g-main)]/50 disabled:opacity-45 cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[13px] font-medium text-[var(--ink)] truncate">
+                      {preset.label}
+                    </span>
+                    <Play className="w-3.5 h-3.5 text-[var(--muted)] shrink-0" />
+                  </div>
+                  <p className="text-[13px] text-[var(--muted)] mt-1.5 leading-relaxed line-clamp-2">
+                    {preset.desc}
+                  </p>
+                </button>
+              ))}
             </div>
-          )}
 
-          {mcpOutput && (
-            <pre className="p-4 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono overflow-x-auto max-h-72 leading-relaxed">
-              {JSON.stringify(mcpOutput, null, 2)}
-            </pre>
-          )}
-        </div>
-      </section>
+            {mcpError && <div className="callout-ledger callout-ledger--danger">{mcpError}</div>}
 
-      {/* AI Runs Telemetry Table */}
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#1E3A8A]" />
-            <h2 className="text-sm font-semibold text-slate-900">
-              Nhật ký Thực thi Mô hình AI (<code className="font-mono text-xs">ai_runs</code>: {aiRuns.length})
+            {mcpOutput && (
+              <pre className="p-4 bg-[#171715] text-[#F4F3EF] rounded-[6px] text-[13px] font-mono overflow-x-auto max-h-72 leading-relaxed">
+                {JSON.stringify(mcpOutput, null, 2)}
+              </pre>
+            )}
+          </div>
+        </section>
+      )}
+
+      {/* Telemetry & Human Audit Trail */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <section className="xl:col-span-7 ledger-sheet overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55">
+            <h2 className="font-editorial text-[21px] text-[var(--ink)]">
+              Lịch sử lượt chạy AI ({aiRuns.length})
             </h2>
           </div>
-          <span className="text-xs text-slate-500">Lưu vết bất biến trên DB</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
-                <th className="py-2.5 px-4">Run / Tác vụ</th>
-                <th className="py-2.5 px-3">Hồ sơ</th>
-                <th className="py-2.5 px-3">Người gọi</th>
-                <th className="py-2.5 px-3">Provider / Model</th>
-                <th className="py-2.5 px-3 text-right">PII đã che</th>
-                <th className="py-2.5 px-3 text-right">Độ trễ</th>
-                <th className="py-2.5 px-4 text-right">Trạng thái</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {aiRuns.length === 0 ? (
-                <tr>
-                  <td colSpan={7} className="py-6 text-center text-slate-500">
-                    Chưa có lượt chạy AI nào trong cơ sở dữ liệu.
-                  </td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[14px]">
+              <thead>
+                <tr className="border-b border-[var(--line)] text-[13px] font-medium text-[var(--muted)]">
+                  <th className="py-3 px-4 font-medium">Tác vụ</th>
+                  <th className="py-3 px-3 font-medium">Hồ sơ</th>
+                  <th className="py-3 px-3 font-medium">Người gọi</th>
+                  <th className="py-3 px-3 font-medium text-right">PII ẩn</th>
+                  <th className="py-3 px-3 font-medium text-right">Độ trễ</th>
+                  <th className="py-3 px-4 font-medium text-right">Trạng thái</th>
                 </tr>
-              ) : (
-                aiRuns.map((run) => (
-                  <tr key={run.id} className="hover:bg-slate-50/60">
-                    <td className="py-2.5 px-4 font-mono">
-                      #{run.id} · {run.taskType} ({run.promptVersion})
-                    </td>
-                    <td className="py-2.5 px-3 font-mono text-slate-800">{run.targetRecordCode || '—'}</td>
-                    <td className="py-2.5 px-3 text-slate-700">{run.actorUsername}</td>
-                    <td className="py-2.5 px-3 font-mono text-slate-600">
-                      {run.providerMode} · {run.modelId}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums">{run.piiMaskedCount}</td>
-                    <td className="py-2.5 px-3 text-right font-mono tabular-nums">{run.latencyMs}ms</td>
-                    <td className="py-2.5 px-4 text-right">
-                      <span className={`font-mono font-semibold ${run.status === 'SUCCESS' ? 'text-emerald-700' : 'text-red-700'}`}>
-                        {run.status}
-                      </span>
+              </thead>
+              <tbody className="divide-y divide-[var(--line)]">
+                {aiRuns.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="py-8 text-center text-[var(--muted)]">
+                      Chưa có lượt chạy AI nào.
                     </td>
                   </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <section className="xl:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Terminal className="w-4 h-4 text-[#1E3A8A]" />
-              <h2 className="text-sm font-semibold text-slate-900">
-                Kiến trúc Prompt &amp; Guardrail Chuẩn hóa
-              </h2>
-            </div>
-            <span className="text-xs text-slate-500">Spring Boot AI Control Plane</span>
-          </div>
-
-          <div className="p-4 border-b border-slate-100 flex flex-wrap gap-1.5">
-            {PROMPT_CATALOG.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setActivePromptId(item.id)}
-                className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                  activePromptId === item.id
-                    ? 'bg-[#1E3A8A] text-white'
-                    : 'bg-slate-100 text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {item.id === 'sys' ? 'System Instruction' : `Prompt ${item.id}`}
-              </button>
-            ))}
-          </div>
-
-          <div className="p-5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-slate-900">{selectedPrompt.title}</h3>
-              <span className="text-xs font-medium text-[#1E3A8A]">{selectedPrompt.badge}</span>
-            </div>
-            <pre className="p-4 bg-slate-900 text-slate-100 rounded-lg text-xs font-mono whitespace-pre-wrap leading-relaxed">
-              {selectedPrompt.content}
-            </pre>
+                ) : (
+                  aiRuns.map((run) => (
+                    <tr key={run.id} className="hover:bg-[var(--g-main)]/50">
+                      <td className="py-3 px-4 font-mono text-[13px] text-[var(--ink)]">
+                        #{run.id} · {run.taskType}
+                      </td>
+                      <td className="py-3 px-3 font-mono text-[13px] text-[var(--ink)]">
+                        {run.targetRecordCode || '—'}
+                      </td>
+                      <td className="py-3 px-3 text-[var(--muted)]">{run.actorUsername}</td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[var(--ink)]">
+                        {run.piiMaskedCount}
+                      </td>
+                      <td className="py-3 px-3 text-right font-mono tabular-nums text-[var(--ink)]">
+                        {run.latencyMs}ms
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <span
+                          className={`inline-flex items-center gap-1.5 font-mono text-[13px] font-medium ${
+                            run.status === 'SUCCESS' ? 'text-[var(--ink)]' : 'text-[#9E2A2B]'
+                          }`}
+                        >
+                          <span
+                            className={
+                              run.status === 'SUCCESS'
+                                ? 'status-dot status-dot--ink'
+                                : 'status-dot status-dot--danger'
+                            }
+                            aria-hidden="true"
+                          />
+                          {run.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
           </div>
         </section>
 
-        <section className="xl:col-span-5 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <UserCheck className="w-4 h-4 text-[#1E3A8A]" />
-              <h2 className="text-sm font-semibold text-slate-900">
-                Nhật ký Phê duyệt Con người ({auditLogs.length})
-              </h2>
-            </div>
+        <section className="xl:col-span-5 ledger-sheet overflow-hidden">
+          <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55">
+            <h2 className="font-editorial text-[21px] text-[var(--ink)]">
+              Nhật ký phê duyệt ({filteredLogs.length})
+            </h2>
           </div>
 
-          <div className="divide-y divide-slate-100 max-h-[480px] overflow-y-auto">
-            {auditLogs.map((log) => (
-              <div key={log.id} className="p-4 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
-                  <span className="font-mono font-semibold text-slate-900">{log.recordCode}</span>
-                  <span className="font-mono tabular-nums">{log.timestamp}</span>
-                </div>
-                <div className="text-xs font-medium text-[#1E3A8A]">
-                  {log.module} · {log.actor}
-                </div>
-                <p className="text-xs text-slate-600">
-                  <strong className="text-slate-800">Đề xuất:</strong> {log.aiProposalSummary}
-                </p>
-                <p className="text-xs text-emerald-800 font-medium">
-                  Quyết định cán bộ: {log.humanAction}
-                </p>
+          <div className="divide-y divide-[var(--line)] max-h-[520px] overflow-y-auto">
+            {filteredLogs.length === 0 ? (
+              <div className="p-8 text-center text-[15px] text-[var(--muted)]">
+                Không có bản ghi phù hợp.
               </div>
-            ))}
+            ) : (
+              filteredLogs.map((log) => (
+                <div key={log.id} className="p-4 space-y-1">
+                  <div className="flex items-center justify-between gap-2 text-[13px] text-[var(--muted)]">
+                    <span className="font-mono font-medium text-[var(--ink)]">{log.recordCode}</span>
+                    <span className="font-mono tabular-nums">{log.timestamp}</span>
+                  </div>
+                  <div className="text-[13px] text-[var(--muted)]">
+                    {log.module} · {log.actor}
+                  </div>
+                  <p className="text-[14px] font-medium text-[var(--ink)]">
+                    {log.aiProposalSummary}
+                  </p>
+                  <p className="text-[14px] text-[var(--ink)]/85 leading-relaxed">
+                    {log.humanAction}
+                  </p>
+                </div>
+              ))
+            )}
           </div>
         </section>
       </div>

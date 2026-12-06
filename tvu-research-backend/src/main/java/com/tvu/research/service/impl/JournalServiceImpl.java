@@ -3,10 +3,12 @@ package com.tvu.research.service.impl;
 import com.tvu.research.dto.request.AssignReviewerRequest;
 import com.tvu.research.dto.request.CloseRecordRequest;
 import com.tvu.research.dto.request.CreateManuscriptRequest;
+import com.tvu.research.dto.request.ManuscriptReviewSynthesisRequest;
 import com.tvu.research.dto.request.PublishDoiRequest;
 import com.tvu.research.dto.request.UpdateManuscriptRequest;
 import com.tvu.research.dto.request.UpdateManuscriptStepRequest;
 import com.tvu.research.dto.request.UpsertReviewerRequest;
+import com.tvu.research.dto.response.AuditLogResponse;
 import com.tvu.research.dto.response.JournalManuscriptResponse;
 import com.tvu.research.dto.response.ReviewerResponse;
 import com.tvu.research.entity.*;
@@ -46,6 +48,7 @@ public class JournalServiceImpl implements IJournalService {
     private final ResearchProjectRepository projectRepository;
     private final ResearchOutputRepository outputRepository;
     private final UserRepository userRepository;
+    private final AuditLogRepository auditLogRepository;
     private final IAuditService auditService;
 
     @Override
@@ -53,12 +56,9 @@ public class JournalServiceImpl implements IJournalService {
     public List<JournalManuscriptResponse> listManuscripts() {
         UserPrincipal current = SecurityUtils.currentUser();
         boolean isPi = current.getRole() == UserRole.PI;
-        List<JournalManuscriptEntity> list = manuscriptRepository.findAllByDeletedFalseOrderByIdDesc();
-        if (isPi) {
-            list = list.stream()
-                    .filter(m -> isManuscriptOwnedBy(m, current))
-                    .toList();
-        }
+        List<JournalManuscriptEntity> list = isPi
+                ? manuscriptRepository.findAllByOwnerUsernameIgnoreCaseAndDeletedFalseOrderByIdDesc(current.getUsername())
+                : manuscriptRepository.findAllByDeletedFalseOrderByIdDesc();
         return list.stream()
                 .map(m -> JournalManuscriptResponse.from(m, !isPi))
                 .toList();
@@ -86,17 +86,46 @@ public class JournalServiceImpl implements IJournalService {
         if (request.getTitleEn() != null) {
             ms.setTitleEn(request.getTitleEn().trim());
         }
+        if (StringUtils.hasText(request.getAuthors())) {
+            String authors = request.getAuthors().trim();
+            ms.setAuthors(authors);
+            String firstAuthor = authors.split("[,;]|\\s+và\\s+|\\s+&\\s+")[0].trim();
+            ms.setCorrespondingAuthor(firstAuthor.length() > 160 ? firstAuthor.substring(0, 160) : firstAuthor);
+        }
+        if (StringUtils.hasText(request.getAffiliation())) {
+            ms.setAffiliation(request.getAffiliation().trim());
+        }
+        if (StringUtils.hasText(request.getField())) {
+            ms.setField(request.getField().trim());
+        }
+        if (request.getAbstractVi() != null) {
+            ms.setAbstractVi(request.getAbstractVi().trim());
+        }
+        if (request.getSimilarityPercent() != null && !isPi) {
+            ms.setSimilarityPercent(request.getSimilarityPercent());
+        }
         if (request.getRawManuscriptText() != null) {
             ms.setRawManuscriptText(request.getRawManuscriptText().trim());
+        }
+        boolean submittedRevision = false;
+        if (StringUtils.hasText(request.getAuthorRevisionResponse())) {
+            ms.setAuthorRevisionResponse(request.getAuthorRevisionResponse().trim());
+            if (isPi && ms.getStep() == 8) {
+                ms.setStep(9);
+                ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
+                submittedRevision = true;
+            }
         }
         JournalManuscriptEntity saved = manuscriptRepository.save(ms);
         auditService.record(
                 "Tạp chí 12 bước",
                 saved.getCode(),
-                "Cập nhật nội dung bản thảo / tiêu đề tiếng Anh",
-                isPi
-                        ? "Tác giả bổ sung & lưu lại bản thảo"
-                        : "Thư ký Tòa soạn cập nhật hồ sơ bản thảo"
+                submittedRevision
+                        ? "Tác giả nộp bản thảo chỉnh sửa & giải trình phản biện (Vòng " + saved.effectiveReviewRound() + ")"
+                        : "Cập nhật thông tin / nội dung bản thảo",
+                submittedRevision
+                        ? "Chuyển tự động sang Bước 9: Thẩm định sau sửa"
+                        : (isPi ? "Tác giả bổ sung & lưu lại bản thảo" : "Thư ký Tòa soạn cập nhật hồ sơ bản thảo")
         );
         return JournalManuscriptResponse.from(saved, !isPi);
     }
@@ -248,6 +277,122 @@ public class JournalServiceImpl implements IJournalService {
 
     @Override
     @Transactional
+    public JournalManuscriptResponse unassignReviewer(Long manuscriptId, Long reviewerId) {
+        JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
+        if (ms.getStep() >= 10) {
+            throw new BusinessRuleException("Không thể gỡ chuyên gia phản biện ở Bước 10 trở lên.");
+        }
+        ReviewerEntity reviewer = reviewerRepository.findByIdForUpdate(reviewerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chuyên gia phản biện ID=" + reviewerId));
+
+        String exactPrefix = reviewer.getName().toLowerCase() + " (";
+        List<String> assigned = new ArrayList<>(JsonListUtil.fromJson(ms.getAssignedReviewersJson()));
+        boolean removed = assigned.removeIf(entry ->
+                entry.equalsIgnoreCase(reviewer.getName()) || entry.toLowerCase().startsWith(exactPrefix));
+        if (!removed) {
+            throw new BusinessRuleException("Chuyên gia " + reviewer.getName() + " hiện không được phân công trên bản thảo này.");
+        }
+
+        ms.setAssignedReviewersJson(JsonListUtil.toJson(assigned));
+        reviewer.setActiveReviews(Math.max(0, reviewer.getActiveReviews() - 1));
+        reviewerRepository.save(reviewer);
+        JournalManuscriptEntity saved = manuscriptRepository.save(ms);
+
+        auditService.record(
+                "Tạp chí 12 bước",
+                saved.getCode(),
+                "Cập nhật phân công phản biện",
+                "Đã gỡ phản biện: " + reviewer.getName() + " (" + reviewer.getAffiliation() + ")"
+        );
+        return JournalManuscriptResponse.from(saved);
+    }
+
+    @Override
+    @Transactional
+    public JournalManuscriptResponse saveReviewSynthesis(Long manuscriptId, ManuscriptReviewSynthesisRequest request) {
+        JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        ensureManuscriptActive(ms);
+        if (ms.getStep() >= 12) {
+            throw new BusinessRuleException("Bản thảo đã xuất bản ở Bước 12, không thể cập nhật phiếu phản biện.");
+        }
+        String rec = request.getRecommendation().trim().toUpperCase();
+        if (!List.of("ACCEPT", "MINOR_REVISION", "MAJOR_REVISION", "REJECT").contains(rec)) {
+            throw new BusinessRuleException("Khuyến nghị phản biện không hợp lệ: " + request.getRecommendation());
+        }
+
+        // Scrub accidental reviewer name mentions to strictly preserve double-blind anonymity.
+        String sanitizedSummary = request.getBlindedSummary().trim();
+        for (String assignedEntry : JsonListUtil.fromJson(ms.getAssignedReviewersJson())) {
+            String bareName = assignedEntry.contains(" (")
+                    ? assignedEntry.substring(0, assignedEntry.indexOf(" (")).trim()
+                    : assignedEntry.trim();
+            if (bareName.length() >= 3) {
+                sanitizedSummary = sanitizedSummary.replaceAll("(?i)" + java.util.regex.Pattern.quote(bareName), "[Phản biện ẩn danh]");
+            }
+        }
+
+        ms.setReviewRecommendation(rec);
+        ms.setBlindedReviewSummary(sanitizedSummary);
+        if (request.isStartNextRound()) {
+            ms.setReviewRound(ms.effectiveReviewRound() + 1);
+            ms.setAuthorRevisionResponse(null);
+        }
+        JournalManuscriptEntity saved = manuscriptRepository.save(ms);
+
+        auditService.record(
+                "Tạp chí 12 bước",
+                saved.getCode(),
+                "Tổng hợp ý kiến phản biện ẩn danh (Vòng " + saved.effectiveReviewRound() + " · Khuyến nghị: " + rec + ")",
+                "Đã lưu phiếu tổng hợp phản biện gửi tác giả"
+        );
+        return JournalManuscriptResponse.from(saved);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AuditLogResponse> getTimeline(Long manuscriptId) {
+        UserPrincipal current = SecurityUtils.currentUser();
+        boolean isPi = current.getRole() == UserRole.PI;
+        JournalManuscriptEntity ms = manuscriptRepository.findByIdAndDeletedFalse(manuscriptId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
+        if (isPi && !isManuscriptOwnedBy(ms, current)) {
+            throw new AccessDeniedException("Tác giả chỉ được xem lịch sử bản thảo của chính mình.");
+        }
+        return auditLogRepository.findTimelineByRecordCode(ms.getCode()).stream()
+                .map(entity -> {
+                    AuditLogResponse res = AuditLogResponse.from(entity);
+                    if (!isPi) {
+                        return res;
+                    }
+                    String action = res.getHumanAction() == null ? "" : res.getHumanAction();
+                    String summary = res.getAiProposalSummary() == null ? "" : res.getAiProposalSummary();
+                    boolean mentionsReviewer = action.toLowerCase().contains("phản biện:")
+                            || summary.toLowerCase().contains("coi:")
+                            || summary.toLowerCase().contains("xung đột lợi ích");
+                    if (!mentionsReviewer) {
+                        return res;
+                    }
+                    return AuditLogResponse.builder()
+                            .id(res.getId())
+                            .timestamp(res.getTimestamp())
+                            .occurredAtIso(res.getOccurredAtIso())
+                            .module(res.getModule())
+                            .recordCode(res.getRecordCode())
+                            .aiProposalSummary("Cập nhật phân công phản biện kín (mù đôi)")
+                            .humanAction("Tòa soạn điều phối chuyên gia phản biện ẩn danh")
+                            .actor("Tòa soạn Tạp chí")
+                            .actorUsername("editorial")
+                            .requestId(res.getRequestId())
+                            .build();
+                })
+                .toList();
+    }
+
+    @Override
+    @Transactional
     public JournalManuscriptResponse publishAndSyncDoi(Long manuscriptId, PublishDoiRequest request) {
         JournalManuscriptEntity ms = manuscriptRepository.findByIdForUpdate(manuscriptId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + manuscriptId));
@@ -272,6 +417,7 @@ public class JournalServiceImpl implements IJournalService {
             throw new BusinessRuleException("Sản phẩm QĐ 287 của bản thảo này đã được thẩm định đạt, không thể ghi đè thông tin DOI.");
         }
 
+        boolean transitioningToPublished = ms.getStep() < 12;
         ms.setStep(12);
         ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
         ms.setDoi(normalizedDoi);
@@ -279,6 +425,9 @@ public class JournalServiceImpl implements IJournalService {
         ms.setPublicationYear(request.getPublicationYear());
         ms.setSyncedToProject(true);
         JournalManuscriptEntity savedMs = manuscriptRepository.save(ms);
+        if (transitioningToPublished) {
+            releaseAssignedReviewers(savedMs);
+        }
 
         if (StringUtils.hasText(ms.getLinkedProjectCode())) {
             projectRepository.findByCodeForUpdate(ms.getLinkedProjectCode())
@@ -289,11 +438,11 @@ public class JournalServiceImpl implements IJournalService {
                                         + "), Tạp chí KH ĐH Trưng Vương, " + request.getVolumeIssue().trim() + "."
                         );
                         project.getChecklistItems().stream()
-                                .filter(item -> "c6".equalsIgnoreCase(item.getItemCode()))
+                                .filter(item -> "c7".equalsIgnoreCase(item.getItemCode()))
                                 .findFirst()
                                 .ifPresent(item -> {
                                     item.setStatus(ChecklistStatus.DAT);
-                                    item.setNote("Đã đồng bộ DOI " + normalizedDoi + " từ " + ms.getCode() + ".");
+                                    item.setNote("Đã đồng bộ minh chứng xuất bản DOI " + normalizedDoi + " từ " + ms.getCode() + ".");
                                 });
                         boolean allOtherPassed = project.getChecklistItems().stream()
                                 .allMatch(item -> item.getStatus() == ChecklistStatus.DAT);
@@ -309,7 +458,7 @@ public class JournalServiceImpl implements IJournalService {
         int authorCount = Qd287CalculatorUtil.countAuthors(ms.getAuthors());
         Qd287Category category = Qd287Category.TVU_JOURNAL;
         BigDecimal convertedHours = Qd287CalculatorUtil.calculateHours(category, authorCount, AuthorRole.LEAD);
-        String resolvedLecturerCode = resolveLecturerCode(ms.getCorrespondingAuthor(), ms.getCode());
+        String resolvedLecturerCode = resolveLecturerCode(ms.getOwnerUsername(), ms.getCorrespondingAuthor(), ms.getCode());
         String unit = ms.getAffiliation().contains(",")
                 ? ms.getAffiliation().split(",")[0].trim()
                 : ms.getAffiliation().trim();
@@ -365,6 +514,7 @@ public class JournalServiceImpl implements IJournalService {
         ms.setClosureReason(reason);
         ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
         JournalManuscriptEntity saved = manuscriptRepository.save(ms);
+        releaseAssignedReviewers(saved);
         auditService.record(
                 "Tạp chí 12 bước",
                 saved.getCode(),
@@ -401,6 +551,7 @@ public class JournalServiceImpl implements IJournalService {
         ms.setClosureReason(reason);
         ms.setStepUpdatedAt(LocalDate.now(VN_ZONE));
         JournalManuscriptEntity saved = manuscriptRepository.save(ms);
+        releaseAssignedReviewers(saved);
         auditService.record(
                 "Tạp chí 12 bước",
                 saved.getCode(),
@@ -520,7 +671,32 @@ public class JournalServiceImpl implements IJournalService {
         );
     }
 
-    private String resolveLecturerCode(String correspondingAuthor, String manuscriptCode) {
+    private void releaseAssignedReviewers(JournalManuscriptEntity ms) {
+        List<String> assigned = JsonListUtil.fromJson(ms.getAssignedReviewersJson());
+        if (assigned.isEmpty()) {
+            return;
+        }
+        List<ReviewerEntity> allReviewers = reviewerRepository.findAllByDeletedFalseOrderByIdAsc();
+        for (ReviewerEntity reviewer : allReviewers) {
+            String exactPrefix = reviewer.getName().toLowerCase() + " (";
+            boolean matched = assigned.stream().anyMatch(entry ->
+                    entry.equalsIgnoreCase(reviewer.getName()) || entry.toLowerCase().startsWith(exactPrefix));
+            if (matched && reviewer.getActiveReviews() > 0) {
+                reviewer.setActiveReviews(reviewer.getActiveReviews() - 1);
+                reviewerRepository.save(reviewer);
+            }
+        }
+    }
+
+    private String resolveLecturerCode(String ownerUsername, String correspondingAuthor, String manuscriptCode) {
+        if (StringUtils.hasText(ownerUsername)) {
+            var byOwner = userRepository.findByUsernameIgnoreCaseAndDeletedFalse(ownerUsername)
+                    .map(UserEntity::getLecturerCode)
+                    .filter(StringUtils::hasText);
+            if (byOwner.isPresent()) {
+                return byOwner.get();
+            }
+        }
         return userRepository.findFirstByFullNameIgnoreCaseAndDeletedFalse(correspondingAuthor)
                 .map(UserEntity::getLecturerCode)
                 .orElseGet(() -> {

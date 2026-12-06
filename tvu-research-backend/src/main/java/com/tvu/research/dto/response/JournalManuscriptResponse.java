@@ -41,6 +41,10 @@ public class JournalManuscriptResponse {
     private final String lifecycleStatus;
     private final String lifecycleStatusLabel;
     private final String closureReason;
+    private final int reviewRound;
+    private final String reviewRecommendation;
+    private final String blindedReviewSummary;
+    private final String authorRevisionResponse;
 
     public static JournalManuscriptResponse from(JournalManuscriptEntity entity) {
         return from(entity, true);
@@ -74,6 +78,10 @@ public class JournalManuscriptResponse {
                 .lifecycleStatus(entity.effectiveLifecycleStatus().name())
                 .lifecycleStatusLabel(entity.effectiveLifecycleStatus().getLabel())
                 .closureReason(entity.getClosureReason())
+                .reviewRound(entity.effectiveReviewRound())
+                .reviewRecommendation(entity.getReviewRecommendation())
+                .blindedReviewSummary(entity.getBlindedReviewSummary())
+                .authorRevisionResponse(entity.getAuthorRevisionResponse())
                 .build();
     }
 }

@@ -1,17 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import {
-  KeyRound,
-  Lock,
-  Plus,
-  RefreshCw,
-  ShieldCheck,
-  Trash2,
-  Unlock,
-  UserPlus,
-  Users,
-} from 'lucide-react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { KeyRound, Lock, Pencil, Plus, RefreshCw, Search, Trash2, Unlock } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import type { AdminUserRecord, ReviewerProfile, SimulatedAccount } from '../types/academic';
+import { SlideOverDrawer } from './ui/SlideOverDrawer';
 
 interface AdminConsoleViewProps {
   activeAccount: SimulatedAccount;
@@ -25,9 +16,20 @@ interface AdminConsoleViewProps {
     narrowSpecialties: string[];
     keywords: string[];
   }) => Promise<boolean>;
+  onUpdateReviewer: (
+    reviewerId: string,
+    payload: {
+      name: string;
+      academicTitle: string;
+      affiliation: string;
+      internalTvu: boolean;
+      unit: string;
+      narrowSpecialties: string[];
+      keywords: string[];
+    },
+  ) => Promise<boolean>;
   onDeleteReviewer: (reviewerId: string) => Promise<boolean>;
   onNotify: (msg: string) => void;
-  sandboxUsers?: AdminUserRecord[];
 }
 
 const ROLE_OPTIONS: Array<{ value: AdminUserRecord['role']; label: string }> = [
@@ -41,18 +43,24 @@ export function AdminConsoleView({
   activeAccount,
   reviewers,
   onCreateReviewer,
+  onUpdateReviewer,
   onDeleteReviewer,
   onNotify,
-  sandboxUsers,
 }: AdminConsoleViewProps) {
   const [tab, setTab] = useState<'users' | 'reviewers'>('users');
-  const [users, setUsers] = useState<AdminUserRecord[]>(sandboxUsers ?? []);
+  const [users, setUsers] = useState<AdminUserRecord[]>([]);
   const [loadingUsers, setLoadingUsers] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  // Create user form
-  const [showCreateUser, setShowCreateUser] = useState(false);
+  // Filters
+  const [userSearch, setUserSearch] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'ALL' | AdminUserRecord['role']>('ALL');
+  const [reviewerSearch, setReviewerSearch] = useState('');
+
+  // Create / Edit User Drawer
+  const [userDrawerOpen, setUserDrawerOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<AdminUserRecord | null>(null);
   const [newUsername, setNewUsername] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newFullName, setNewFullName] = useState('');
@@ -62,12 +70,13 @@ export function AdminConsoleView({
   const [newRole, setNewRole] = useState<AdminUserRecord['role']>('RESEARCH_MANAGER');
   const [submittingUser, setSubmittingUser] = useState(false);
 
-  // Reset password dialog
+  // Reset password inline
   const [resetTarget, setResetTarget] = useState<AdminUserRecord | null>(null);
   const [resetPass, setResetPass] = useState('');
 
-  // Create reviewer form
-  const [showCreateReviewer, setShowCreateReviewer] = useState(false);
+  // Create / Edit Reviewer Drawer
+  const [reviewerDrawerOpen, setReviewerDrawerOpen] = useState(false);
+  const [editingReviewer, setEditingReviewer] = useState<ReviewerProfile | null>(null);
   const [rvName, setRvName] = useState('');
   const [rvTitle, setRvTitle] = useState('Tiến sĩ');
   const [rvAffiliation, setRvAffiliation] = useState('');
@@ -77,10 +86,7 @@ export function AdminConsoleView({
   const [rvKeywords, setRvKeywords] = useState('');
   const [submittingReviewer, setSubmittingReviewer] = useState(false);
 
-  const isSandbox = Boolean(sandboxUsers);
-
   const loadUsers = async () => {
-    if (isSandbox) return;
     setLoadingUsers(true);
     setError(null);
     try {
@@ -94,31 +100,71 @@ export function AdminConsoleView({
   };
 
   useEffect(() => {
-    if (!isSandbox) {
-      void loadUsers();
-    }
-  }, [isSandbox]);
+    void loadUsers();
+  }, []);
 
-  const handleCreateUser = async (e: FormEvent) => {
+  const filteredUsers = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    return users.filter((u) => {
+      if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
+      if (!q) return true;
+      return (
+        u.username.toLowerCase().includes(q) ||
+        u.fullName.toLowerCase().includes(q) ||
+        u.unit.toLowerCase().includes(q) ||
+        u.lecturerCode.toLowerCase().includes(q)
+      );
+    });
+  }, [users, userSearch, roleFilter]);
+
+  const filteredReviewers = useMemo(() => {
+    const q = reviewerSearch.trim().toLowerCase();
+    if (!q) return reviewers;
+    return reviewers.filter(
+      (r) =>
+        r.name.toLowerCase().includes(q) ||
+        r.affiliation.toLowerCase().includes(q) ||
+        r.unit.toLowerCase().includes(q) ||
+        r.narrowSpecialties.some((s) => s.toLowerCase().includes(q)),
+    );
+  }, [reviewers, reviewerSearch]);
+
+  const openCreateUserDrawer = () => {
+    setEditingUser(null);
+    setNewUsername('');
+    setNewPassword('');
+    setNewFullName('');
+    setNewTitle('');
+    setNewUnit('Phòng KHCN-ĐMST');
+    setNewCode('');
+    setNewRole('RESEARCH_MANAGER');
+    setUserDrawerOpen(true);
+  };
+
+  const openEditUserDrawer = (u: AdminUserRecord) => {
+    setEditingUser(u);
+    setNewUsername(u.username);
+    setNewFullName(u.fullName);
+    setNewTitle(u.title);
+    setNewUnit(u.unit);
+    setNewCode(u.lecturerCode);
+    setNewRole(u.role);
+    setUserDrawerOpen(true);
+  };
+
+  const handleSaveUser = async (e: FormEvent) => {
     e.preventDefault();
     setSubmittingUser(true);
     setError(null);
     try {
-      if (isSandbox) {
-        const fake: AdminUserRecord = {
-          id: `sbx-u-${Date.now()}`,
-          username: newUsername.trim().toLowerCase(),
+      if (editingUser) {
+        const updated = await apiClient.updateAdminUser(editingUser.id, {
           fullName: newFullName.trim(),
-          title: newTitle.trim() || 'Cán bộ Sandbox',
+          title: newTitle.trim(),
           unit: newUnit.trim(),
-          lecturerCode: newCode.trim().toUpperCase() || `CB-SBX-${users.length + 1}`,
-          role: newRole,
-          roleLabel: ROLE_OPTIONS.find((r) => r.value === newRole)?.label ?? newRole,
-          active: true,
-          tokenVersion: 0,
-        };
-        setUsers((prev) => [...prev, fake]);
-        onNotify(`[Sandbox] Đã tạo tài khoản ${fake.username} (${fake.roleLabel}).`);
+        });
+        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+        onNotify(`Đã cập nhật thông tin tài khoản "${updated.username}".`);
       } else {
         const created = await apiClient.createAdminUser({
           username: newUsername.trim(),
@@ -132,14 +178,10 @@ export function AdminConsoleView({
         setUsers((prev) => [...prev, created]);
         onNotify(`Đã cấp tài khoản "${created.username}" (${created.roleLabel}).`);
       }
-      setNewUsername('');
-      setNewPassword('');
-      setNewFullName('');
-      setNewTitle('');
-      setNewCode('');
-      setShowCreateUser(false);
+      setUserDrawerOpen(false);
+      setEditingUser(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Tạo tài khoản thất bại.');
+      setError(err instanceof Error ? err.message : 'Lưu tài khoản thất bại.');
     } finally {
       setSubmittingUser(false);
     }
@@ -150,25 +192,11 @@ export function AdminConsoleView({
     setBusyId(user.id);
     setError(null);
     try {
-      if (isSandbox) {
-        setUsers((prev) =>
-          prev.map((u) =>
-            u.id === user.id
-              ? {
-                  ...u,
-                  role: nextRole,
-                  roleLabel: ROLE_OPTIONS.find((r) => r.value === nextRole)?.label ?? nextRole,
-                  tokenVersion: u.tokenVersion + 1,
-                }
-              : u,
-          ),
-        );
-        onNotify(`[Sandbox] Đã đổi vai trò ${user.username} -> ${nextRole}.`);
-      } else {
-        const updated = await apiClient.updateAdminUser(user.id, { role: nextRole });
-        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-        onNotify(`Đã đổi vai trò "${updated.username}" thành ${updated.roleLabel} (đã thu hồi JWT cũ).`);
-      }
+      const updated = await apiClient.updateAdminUser(user.id, { role: nextRole });
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      onNotify(
+        `Đã đổi vai trò "${updated.username}" thành ${updated.roleLabel} (các phiên đăng nhập cũ đã bị thu hồi).`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Đổi vai trò thất bại.');
     } finally {
@@ -180,22 +208,13 @@ export function AdminConsoleView({
     setBusyId(user.id);
     setError(null);
     try {
-      if (isSandbox) {
-        setUsers((prev) =>
-          prev.map((u) =>
-            u.id === user.id ? { ...u, active: !u.active, tokenVersion: u.tokenVersion + 1 } : u,
-          ),
-        );
-        onNotify(`[Sandbox] Đã ${user.active ? 'khóa' : 'mở khóa'} tài khoản ${user.username}.`);
-      } else {
-        const updated = await apiClient.updateAdminUser(user.id, { active: !user.active });
-        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-        onNotify(
-          updated.active
-            ? `Đã mở khóa tài khoản "${updated.username}".`
-            : `Đã khóa tài khoản "${updated.username}" và thu hồi phiên đăng nhập.`,
-        );
-      }
+      const updated = await apiClient.updateAdminUser(user.id, { active: !user.active });
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      onNotify(
+        updated.active
+          ? `Đã mở khóa tài khoản "${updated.username}".`
+          : `Đã khóa tài khoản "${updated.username}" và thu hồi phiên đăng nhập.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Thay đổi trạng thái khóa thất bại.');
     } finally {
@@ -209,18 +228,11 @@ export function AdminConsoleView({
     setBusyId(resetTarget.id);
     setError(null);
     try {
-      if (isSandbox) {
-        setUsers((prev) =>
-          prev.map((u) =>
-            u.id === resetTarget.id ? { ...u, tokenVersion: u.tokenVersion + 1 } : u,
-          ),
-        );
-        onNotify(`[Sandbox] Đã cấp lại mật khẩu cho ${resetTarget.username}.`);
-      } else {
-        const updated = await apiClient.resetAdminUserPassword(resetTarget.id, resetPass);
-        setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
-        onNotify(`Đã cấp lại mật khẩu cho "${updated.username}" và vô hiệu hóa JWT cũ.`);
-      }
+      const updated = await apiClient.resetAdminUserPassword(resetTarget.id, resetPass);
+      setUsers((prev) => prev.map((u) => (u.id === updated.id ? updated : u)));
+      onNotify(
+        `Đã cấp lại mật khẩu cho "${updated.username}" và thu hồi các phiên đăng nhập cũ.`,
+      );
       setResetTarget(null);
       setResetPass('');
     } catch (err) {
@@ -230,221 +242,159 @@ export function AdminConsoleView({
     }
   };
 
-  const handleAddReviewer = async (e: FormEvent) => {
+  const openCreateReviewerDrawer = () => {
+    setEditingReviewer(null);
+    setRvName('');
+    setRvTitle('Tiến sĩ');
+    setRvAffiliation('');
+    setRvUnit('');
+    setRvInternal(false);
+    setRvSpecialties('');
+    setRvKeywords('');
+    setReviewerDrawerOpen(true);
+  };
+
+  const openEditReviewerDrawer = (rev: ReviewerProfile) => {
+    setEditingReviewer(rev);
+    setRvName(rev.name);
+    setRvTitle(rev.academicTitle);
+    setRvAffiliation(rev.affiliation);
+    setRvUnit(rev.unit);
+    setRvInternal(rev.isInternalTVU);
+    setRvSpecialties(rev.narrowSpecialties.join(', '));
+    setRvKeywords(rev.keywords.join(', '));
+    setReviewerDrawerOpen(true);
+  };
+
+  const handleSaveReviewer = async (e: FormEvent) => {
     e.preventDefault();
     setSubmittingReviewer(true);
     setError(null);
-    const ok = await onCreateReviewer({
+    const payload = {
       name: rvName.trim(),
       academicTitle: rvTitle.trim(),
       affiliation: rvAffiliation.trim(),
       internalTvu: rvInternal,
       unit: rvUnit.trim(),
-      narrowSpecialties: rvSpecialties.split(',').map((s) => s.trim()).filter(Boolean),
-      keywords: rvKeywords.split(',').map((s) => s.trim()).filter(Boolean),
-    });
+      narrowSpecialties: rvSpecialties
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+      keywords: rvKeywords
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean),
+    };
+    const ok = editingReviewer
+      ? await onUpdateReviewer(editingReviewer.id, payload)
+      : await onCreateReviewer(payload);
     setSubmittingReviewer(false);
     if (ok) {
-      setRvName('');
-      setRvAffiliation('');
-      setRvUnit('');
-      setRvSpecialties('');
-      setRvKeywords('');
-      setShowCreateReviewer(false);
+      setReviewerDrawerOpen(false);
+      setEditingReviewer(null);
     }
   };
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl p-4">
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-lg bg-[#1E3A8A]/10 text-[#1E3A8A] flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-slate-900">Quản trị Hệ thống &amp; Danh mục Chuyên gia</h2>
-            <p className="text-xs text-slate-500">
-              Cấp phát tài khoản cán bộ/giảng viên, thu hồi JWT tức thì khi khóa/đổi vai trò, và quản lý danh mục Phản biện Tạp chí.
-            </p>
-          </div>
+    <div className="space-y-6">
+      {/* Header — ONE primary button */}
+      <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
+        <div>
+          <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
+            Quản trị hệ thống
+          </h1>
+          <p className="text-[15px] text-[var(--muted)] mt-1">
+            Cấp phát tài khoản cán bộ, phân quyền vai trò và quản lý danh mục chuyên gia phản biện.
+          </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('users')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
-              tab === 'users'
-                ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <Users className="w-3.5 h-3.5" />
-            <span>Tài khoản ({users.length})</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('reviewers')}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
-              tab === 'reviewers'
-                ? 'bg-[#1E3A8A] text-white border-[#1E3A8A]'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            <UserPlus className="w-3.5 h-3.5" />
-            <span>Phản biện ({reviewers.length})</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={tab === 'users' ? openCreateUserDrawer : openCreateReviewerDrawer}
+          className="btn-primary shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>{tab === 'users' ? 'Cấp tài khoản mới' : 'Thêm chuyên gia phản biện'}</span>
+        </button>
       </div>
 
-      {error && (
-        <div className="px-4 py-2.5 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg">
-          {error}
-        </div>
-      )}
+      {/* Underline Tab Bar */}
+      <div className="border-b border-[var(--line)] flex items-center gap-6 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setTab('users')}
+          className={`tab-underline ${tab === 'users' ? 'tab-underline--active' : ''}`}
+        >
+          <span>Tài khoản hệ thống</span>
+          <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
+            {users.length}
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setTab('reviewers')}
+          className={`tab-underline ${tab === 'reviewers' ? 'tab-underline--active' : ''}`}
+        >
+          <span>Chuyên gia phản biện</span>
+          <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
+            {reviewers.length}
+          </span>
+        </button>
+      </div>
 
+      {error && <div className="callout-ledger callout-ledger--danger">{error}</div>}
+
+      {/* USERS TAB */}
       {tab === 'users' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">Danh sách Tài khoản Hệ thống</h3>
-              <p className="text-xs text-slate-500">
-                Mọi thay đổi vai trò, khóa tài khoản hoặc cấp lại mật khẩu đều tăng <code className="font-mono">tokenVersion</code> để vô hiệu hóa JWT cũ ngay lập tức.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              {!isSandbox && (
-                <button
-                  type="button"
-                  onClick={() => void loadUsers()}
-                  disabled={loadingUsers}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
-                  <span>Làm mới</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => setShowCreateUser((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1E3A8A] rounded-lg hover:bg-[#172D6B]"
+        <section className="ledger-sheet overflow-hidden">
+          <div className="p-4 border-b border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+              <div className="relative flex-1 min-w-[200px] max-w-sm">
+                <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Tìm tên đăng nhập, họ tên, mã CB, đơn vị..."
+                  className="field-input pl-9"
+                />
+              </div>
+              <select
+                aria-label="Lọc theo vai trò"
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value as 'ALL' | AdminUserRecord['role'])}
+                className="field-input w-auto"
               >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Cấp tài khoản mới</span>
-              </button>
+                <option value="ALL">Tất cả vai trò</option>
+                {ROLE_OPTIONS.map((r) => (
+                  <option key={r.value} value={r.value}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
             </div>
-          </div>
 
-          {showCreateUser && (
-            <form onSubmit={(e) => void handleCreateUser(e)} className="p-4 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Tên đăng nhập *</label>
-                <input
-                  type="text"
-                  required
-                  minLength={3}
-                  value={newUsername}
-                  onChange={(e) => setNewUsername(e.target.value)}
-                  placeholder="vd: cuong.nv"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Mật khẩu khởi tạo (≥ 8 ký tự) *</label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="Nhập mật khẩu mạnh..."
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Vai trò hệ thống *</label>
-                <select
-                  value={newRole}
-                  onChange={(e) => setNewRole(e.target.value as AdminUserRecord['role'])}
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                >
-                  {ROLE_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Họ và tên *</label>
-                <input
-                  type="text"
-                  required
-                  value={newFullName}
-                  onChange={(e) => setNewFullName(e.target.value)}
-                  placeholder="vd: ThS. Nguyễn Văn Cường"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Đơn vị công tác *</label>
-                <input
-                  type="text"
-                  required
-                  value={newUnit}
-                  onChange={(e) => setNewUnit(e.target.value)}
-                  placeholder="Phòng KHCN-ĐMST / Khoa Luật..."
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Mã cán bộ (tùy chọn)</label>
-                <input
-                  type="text"
-                  value={newCode}
-                  onChange={(e) => setNewCode(e.target.value)}
-                  placeholder="Tự sinh nếu để trống"
-                  className="w-full px-3 py-1.5 text-xs font-mono bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div className="md:col-span-2">
-                <label className="block text-xs font-medium text-slate-700 mb-1">Chức danh hiển thị (tùy chọn)</label>
-                <input
-                  type="text"
-                  value={newTitle}
-                  onChange={(e) => setNewTitle(e.target.value)}
-                  placeholder="Mặc định theo vai trò nếu để trống"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div className="flex items-end justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateUser(false)}
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingUser}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-60"
-                >
-                  {submittingUser ? 'Đang tạo...' : 'Xác nhận cấp tài khoản'}
-                </button>
-              </div>
-            </form>
-          )}
+            <button
+              type="button"
+              onClick={() => void loadUsers()}
+              disabled={loadingUsers}
+              className="btn-secondary btn-sm min-h-[38px]"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loadingUsers ? 'animate-spin' : ''}`} />
+              <span>Làm mới</span>
+            </button>
+          </div>
 
           {resetTarget && (
             <form
               onSubmit={(e) => void handleResetPassword(e)}
-              className="p-3.5 bg-amber-50 border border-amber-300 rounded-lg flex flex-wrap items-center justify-between gap-3"
+              className="m-4 callout-ledger callout-ledger--action flex flex-wrap items-center justify-between gap-3"
             >
-              <div className="text-xs text-amber-900">
-                <strong>Cấp lại mật khẩu cho {resetTarget.username}</strong> ({resetTarget.fullName}) — phiên JWT cũ sẽ bị hủy ngay.
+              <div className="text-[14px] text-[var(--ink)]">
+                <span className="font-medium">Cấp lại mật khẩu cho {resetTarget.username}</span> (
+                {resetTarget.fullName}) — các phiên đăng nhập cũ sẽ bị thu hồi ngay lập tức.
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="password"
                   required
@@ -452,7 +402,7 @@ export function AdminConsoleView({
                   value={resetPass}
                   onChange={(e) => setResetPass(e.target.value)}
                   placeholder="Mật khẩu mới (≥ 8 ký tự)"
-                  className="px-2.5 py-1.5 text-xs bg-white border border-amber-300 rounded-md w-52"
+                  className="field-input w-52 min-h-[36px]"
                 />
                 <button
                   type="button"
@@ -460,14 +410,14 @@ export function AdminConsoleView({
                     setResetTarget(null);
                     setResetPass('');
                   }}
-                  className="px-2.5 py-1.5 text-xs text-slate-700 bg-white border border-slate-200 rounded-md"
+                  className="btn-secondary btn-sm"
                 >
                   Hủy
                 </button>
                 <button
                   type="submit"
                   disabled={busyId === resetTarget.id}
-                  className="px-3 py-1.5 text-xs font-semibold text-white bg-amber-700 rounded-md hover:bg-amber-800 disabled:opacity-60"
+                  className="btn-danger-outline"
                 >
                   Đặt lại mật khẩu
                 </button>
@@ -475,37 +425,43 @@ export function AdminConsoleView({
             </form>
           )}
 
-          <div className="overflow-x-auto border border-slate-200 rounded-lg">
-            <table className="w-full text-xs text-left">
-              <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+          <div className="overflow-x-auto">
+            <table className="w-full text-[14px] text-left border-collapse">
+              <thead className="bg-[#F4F3EF]/55 text-[13px] text-[var(--muted)] border-b border-[var(--line)]">
                 <tr>
-                  <th className="py-2.5 px-3 font-semibold">Tài khoản</th>
-                  <th className="py-2.5 px-3 font-semibold">Họ tên &amp; Đơn vị</th>
-                  <th className="py-2.5 px-3 font-semibold">Vai trò</th>
-                  <th className="py-2.5 px-3 font-semibold">Trạng thái</th>
-                  <th className="py-2.5 px-3 font-semibold text-right">Thao tác</th>
+                  <th className="py-3 px-4 font-medium">Tài khoản</th>
+                  <th className="py-3 px-4 font-medium">Họ tên &amp; Đơn vị</th>
+                  <th className="py-3 px-4 font-medium">Vai trò</th>
+                  <th className="py-3 px-4 font-medium">Trạng thái</th>
+                  <th className="py-3 px-4 font-medium text-right">Thao tác</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {users.map((u) => {
-                  const isSelf = u.username.toLowerCase() === (activeAccount.username ?? '').toLowerCase();
+              <tbody className="divide-y divide-[var(--line)]">
+                {filteredUsers.map((u) => {
+                  const isSelf =
+                    u.username.toLowerCase() === (activeAccount.username ?? '').toLowerCase();
                   return (
-                    <tr key={u.id} className="hover:bg-slate-50/60">
-                      <td className="py-2.5 px-3 font-mono">
-                        <div className="font-semibold text-slate-900">{u.username}</div>
-                        <div className="text-[11px] text-slate-500">{u.lecturerCode} · v{u.tokenVersion}</div>
+                    <tr key={u.id} className="hover:bg-[var(--g-main)]/50">
+                      <td className="py-3.5 px-4 font-mono text-[13px] whitespace-nowrap">
+                        <div className="font-medium text-[var(--ink)]">{u.username}</div>
+                        <div className="text-[var(--muted)]">{u.lecturerCode}</div>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <div className="font-medium text-slate-900">{u.fullName}</div>
-                        <div className="text-slate-500">{u.unit}</div>
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-[var(--ink)]">{u.fullName}</div>
+                        <div className="text-[13px] text-[var(--muted)]">
+                          {u.unit}
+                          {u.title ? ` · ${u.title}` : ''}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-3">
+                      <td className="py-3.5 px-4">
                         <select
                           aria-label={`Vai trò của ${u.username}`}
                           value={u.role}
                           disabled={isSelf || busyId === u.id}
-                          onChange={(e) => void handleChangeRole(u, e.target.value as AdminUserRecord['role'])}
-                          className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md disabled:bg-slate-100"
+                          onChange={(e) =>
+                            void handleChangeRole(u, e.target.value as AdminUserRecord['role'])
+                          }
+                          className="field-input min-h-[34px] py-1 text-[13px] w-auto"
                         >
                           {ROLE_OPTIONS.map((opt) => (
                             <option key={opt.value} value={opt.value}>
@@ -514,19 +470,34 @@ export function AdminConsoleView({
                           ))}
                         </select>
                       </td>
-                      <td className="py-2.5 px-3">
-                        {u.active ? (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Hoạt động
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-red-50 text-red-700 border border-red-200">
-                            Đã khóa
-                          </span>
-                        )}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${
+                            u.active ? 'text-[var(--ink)]' : 'text-[#9E2A2B]'
+                          }`}
+                        >
+                          <span
+                            className={
+                              u.active
+                                ? 'status-dot status-dot--ink'
+                                : 'status-dot status-dot--danger'
+                            }
+                            aria-hidden="true"
+                          />
+                          {u.active ? 'Hoạt động' : 'Đã khóa'}
+                        </span>
                       </td>
-                      <td className="py-2.5 px-3 text-right">
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busyId === u.id}
+                            onClick={() => openEditUserDrawer(u)}
+                            className="btn-secondary btn-sm"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Sửa</span>
+                          </button>
                           <button
                             type="button"
                             disabled={busyId === u.id}
@@ -534,22 +505,24 @@ export function AdminConsoleView({
                               setResetTarget(u);
                               setResetPass('');
                             }}
-                            className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+                            className="btn-secondary btn-sm"
                           >
-                            <KeyRound className="w-3 h-3" />
-                            <span>Reset MK</span>
+                            <KeyRound className="w-3.5 h-3.5" />
+                            <span>Đặt lại MK</span>
                           </button>
                           <button
                             type="button"
                             disabled={isSelf || busyId === u.id}
                             onClick={() => void handleToggleActive(u)}
-                            className={`inline-flex items-center gap-1 px-2 py-1 text-xs font-medium rounded-md border disabled:opacity-40 ${
-                              u.active
-                                ? 'text-red-700 bg-red-50 border-red-200 hover:bg-red-100'
-                                : 'text-emerald-700 bg-emerald-50 border-emerald-200 hover:bg-emerald-100'
+                            className={`btn-secondary btn-sm ${
+                              u.active ? 'hover:text-[#9E2A2B]' : ''
                             }`}
                           >
-                            {u.active ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+                            {u.active ? (
+                              <Lock className="w-3.5 h-3.5" />
+                            ) : (
+                              <Unlock className="w-3.5 h-3.5" />
+                            )}
                             <span>{u.active ? 'Khóa' : 'Mở khóa'}</span>
                           </button>
                         </div>
@@ -563,164 +536,82 @@ export function AdminConsoleView({
         </section>
       )}
 
+      {/* REVIEWERS TAB */}
       {tab === 'reviewers' && (
-        <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-sm font-semibold text-slate-900">Danh mục Chuyên gia Phản biện Tạp chí</h3>
-              <p className="text-xs text-slate-500">
-                Nguồn dữ liệu chuẩn để Tòa soạn đối chiếu xung đột lợi ích (COI) và mời phản biện kín 2 chiều.
-              </p>
+        <section className="ledger-sheet overflow-hidden">
+          <div className="p-4 border-b border-[var(--line)]">
+            <div className="relative max-w-sm">
+              <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={reviewerSearch}
+                onChange={(e) => setReviewerSearch(e.target.value)}
+                placeholder="Tìm tên chuyên gia, cơ quan, khoa, chuyên môn..."
+                className="field-input pl-9"
+              />
             </div>
-            <button
-              type="button"
-              onClick={() => setShowCreateReviewer((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#1E3A8A] rounded-lg hover:bg-[#172D6B]"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Thêm chuyên gia phản biện</span>
-            </button>
           </div>
 
-          {showCreateReviewer && (
-            <form onSubmit={(e) => void handleAddReviewer(e)} className="p-4 bg-slate-50 border border-slate-200 rounded-xl grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Họ tên chuyên gia *</label>
-                <input
-                  type="text"
-                  required
-                  value={rvName}
-                  onChange={(e) => setRvName(e.target.value)}
-                  placeholder="vd: PGS.TS. Nguyễn Minh Anh"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Học hàm / Học vị *</label>
-                <input
-                  type="text"
-                  required
-                  value={rvTitle}
-                  onChange={(e) => setRvTitle(e.target.value)}
-                  placeholder="Phó Giáo sư · Tiến sĩ"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Cơ quan công tác *</label>
-                <input
-                  type="text"
-                  required
-                  value={rvAffiliation}
-                  onChange={(e) => setRvAffiliation(e.target.value)}
-                  placeholder="ĐH Quốc gia Hà Nội / ĐH Trưng Vương"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Đơn vị / Khoa *</label>
-                <input
-                  type="text"
-                  required
-                  value={rvUnit}
-                  onChange={(e) => setRvUnit(e.target.value)}
-                  placeholder="Khoa Công nghệ Thông tin"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Chuyên môn hẹp (cách nhau dấu phẩy)</label>
-                <input
-                  type="text"
-                  value={rvSpecialties}
-                  onChange={(e) => setRvSpecialties(e.target.value)}
-                  placeholder="Trí tuệ nhân tạo, Luật kinh tế"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-slate-700 mb-1">Từ khóa (cách nhau dấu phẩy)</label>
-                <input
-                  type="text"
-                  value={rvKeywords}
-                  onChange={(e) => setRvKeywords(e.target.value)}
-                  placeholder="LLM, Thị giác máy tính"
-                  className="w-full px-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg"
-                />
-              </div>
-              <div className="md:col-span-2 flex items-center gap-2">
-                <input
-                  id="rv-internal"
-                  type="checkbox"
-                  checked={rvInternal}
-                  onChange={(e) => setRvInternal(e.target.checked)}
-                />
-                <label htmlFor="rv-internal" className="text-xs text-slate-700">
-                  Cán bộ nội bộ Trường Đại học Trưng Vương (để hệ thống tự cảnh báo COI cùng đơn vị)
-                </label>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowCreateReviewer(false)}
-                  className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  disabled={submittingReviewer}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 rounded-lg hover:bg-emerald-800 disabled:opacity-60"
-                >
-                  {submittingReviewer ? 'Đang lưu...' : 'Lưu chuyên gia'}
-                </button>
-              </div>
-            </form>
-          )}
-
-          {reviewers.length === 0 ? (
-            <div className="p-6 text-center text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg">
-              Chưa có chuyên gia phản biện nào. Nhấn &ldquo;Thêm chuyên gia phản biện&rdquo; để khởi tạo danh mục cho Tòa soạn.
+          {filteredReviewers.length === 0 ? (
+            <div className="p-10 text-center text-[15px] text-[var(--muted)]">
+              Chưa có chuyên gia phản biện nào khớp bộ lọc.
             </div>
           ) : (
-            <div className="overflow-x-auto border border-slate-200 rounded-lg">
-              <table className="w-full text-xs text-left">
-                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+            <div className="overflow-x-auto">
+              <table className="w-full text-[14px] text-left border-collapse">
+                <thead className="bg-[#F4F3EF]/55 text-[13px] text-[var(--muted)] border-b border-[var(--line)]">
                   <tr>
-                    <th className="py-2.5 px-3 font-semibold">Chuyên gia</th>
-                    <th className="py-2.5 px-3 font-semibold">Đơn vị / Cơ quan</th>
-                    <th className="py-2.5 px-3 font-semibold">Chuyên môn</th>
-                    <th className="py-2.5 px-3 font-semibold text-center">Đang phản biện</th>
-                    <th className="py-2.5 px-3 font-semibold text-right">Thao tác</th>
+                    <th className="py-3 px-4 font-medium">Chuyên gia</th>
+                    <th className="py-3 px-4 font-medium">Đơn vị / Cơ quan</th>
+                    <th className="py-3 px-4 font-medium">Chuyên môn</th>
+                    <th className="py-3 px-3 font-medium text-center">Đang phản biện</th>
+                    <th className="py-3 px-4 font-medium text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {reviewers.map((rev) => (
-                    <tr key={rev.id} className="hover:bg-slate-50/60">
-                      <td className="py-2.5 px-3">
-                        <div className="font-medium text-slate-900">{rev.name}</div>
-                        <div className="text-[11px] text-slate-500">{rev.academicTitle}</div>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {filteredReviewers.map((rev) => (
+                    <tr key={rev.id} className="hover:bg-[var(--g-main)]/50">
+                      <td className="py-3.5 px-4">
+                        <div className="font-medium text-[var(--ink)]">{rev.name}</div>
+                        <div className="text-[13px] text-[var(--muted)]">{rev.academicTitle}</div>
                       </td>
-                      <td className="py-2.5 px-3">
-                        <div className="text-slate-800">{rev.affiliation}</div>
-                        <div className="text-[11px] text-slate-500">
-                          {rev.unit} {rev.isInternalTVU ? '· Nội bộ TVU' : '· Ngoài trường'}
+                      <td className="py-3.5 px-4">
+                        <div className="text-[var(--ink)]">{rev.affiliation}</div>
+                        <div className="text-[13px] text-[var(--muted)]">
+                          {rev.unit} · {rev.isInternalTVU ? 'Nội bộ TVU' : 'Ngoài trường'}
                         </div>
                       </td>
-                      <td className="py-2.5 px-3 text-slate-600">
+                      <td className="py-3.5 px-4 text-[13px] text-[var(--muted)]">
                         {rev.narrowSpecialties.join(', ') || '—'}
                       </td>
-                      <td className="py-2.5 px-3 text-center font-mono">{rev.activeReviews}</td>
-                      <td className="py-2.5 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => void onDeleteReviewer(rev.id)}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100"
-                          title="Xóa chuyên gia chưa được phân công"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                          <span>Xóa</span>
-                        </button>
+                      <td className="py-3.5 px-3 text-center font-mono tabular-nums font-medium text-[var(--ink)]">
+                        {rev.activeReviews}
+                      </td>
+                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEditReviewerDrawer(rev)}
+                            className="btn-secondary btn-sm"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                            <span>Sửa</span>
+                          </button>
+                          <button
+                            type="button"
+                            disabled={rev.activeReviews > 0}
+                            onClick={() => void onDeleteReviewer(rev.id)}
+                            className="btn-secondary btn-sm text-[var(--muted)] hover:text-[#9E2A2B]"
+                            title={
+                              rev.activeReviews > 0
+                                ? 'Không thể xóa chuyên gia đang được phân công phản biện'
+                                : 'Xóa chuyên gia khỏi danh mục'
+                            }
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Xóa</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -730,6 +621,240 @@ export function AdminConsoleView({
           )}
         </section>
       )}
+
+      {/* User Create / Edit Drawer */}
+      <SlideOverDrawer
+        open={userDrawerOpen}
+        onClose={() => setUserDrawerOpen(false)}
+        title={
+          editingUser ? `Chỉnh sửa tài khoản ${editingUser.username}` : 'Cấp tài khoản hệ thống mới'
+        }
+        subtitle={
+          editingUser
+            ? 'Cập nhật họ tên, chức danh và đơn vị công tác của cán bộ.'
+            : 'Tài khoản mới có thể đăng nhập ngay bằng mật khẩu khởi tạo.'
+        }
+      >
+        <form onSubmit={(e) => void handleSaveUser(e)} className="space-y-4">
+          {!editingUser && (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="field-label">Tên đăng nhập *</label>
+                  <input
+                    type="text"
+                    required
+                    minLength={3}
+                    pattern="[a-zA-Z0-9._-]+"
+                    title="Chỉ gồm chữ, số, dấu chấm, gạch ngang hoặc gạch dưới"
+                    value={newUsername}
+                    onChange={(e) => setNewUsername(e.target.value)}
+                    placeholder="cuong.nv"
+                    className="field-input"
+                  />
+                </div>
+                <div>
+                  <label className="field-label">Mật khẩu khởi tạo (≥ 8 ký tự) *</label>
+                  <input
+                    type="password"
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    className="field-input"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="field-label">Vai trò hệ thống *</label>
+                  <select
+                    value={newRole}
+                    onChange={(e) => setNewRole(e.target.value as AdminUserRecord['role'])}
+                    className="field-input"
+                  >
+                    {ROLE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="field-label">Mã cán bộ (tùy chọn)</label>
+                  <input
+                    type="text"
+                    value={newCode}
+                    onChange={(e) => setNewCode(e.target.value)}
+                    placeholder="Tự sinh nếu để trống"
+                    className="field-input font-mono"
+                  />
+                </div>
+              </div>
+            </>
+          )}
+
+          <div>
+            <label className="field-label">Họ và tên *</label>
+            <input
+              type="text"
+              required
+              value={newFullName}
+              onChange={(e) => setNewFullName(e.target.value)}
+              placeholder="ThS. Nguyễn Văn Cường"
+              className="field-input"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">Đơn vị công tác *</label>
+            <input
+              type="text"
+              required
+              value={newUnit}
+              onChange={(e) => setNewUnit(e.target.value)}
+              placeholder="Phòng KHCN-ĐMST / Khoa Luật..."
+              className="field-input"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">Chức danh hiển thị (tùy chọn)</label>
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Mặc định theo vai trò nếu để trống"
+              className="field-input"
+            />
+          </div>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--line)]">
+            <button
+              type="button"
+              onClick={() => setUserDrawerOpen(false)}
+              className="btn-secondary"
+            >
+              Hủy
+            </button>
+            <button type="submit" disabled={submittingUser} className="btn-primary">
+              {submittingUser
+                ? 'Đang lưu...'
+                : editingUser
+                  ? 'Lưu thay đổi'
+                  : 'Xác nhận cấp tài khoản'}
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      {/* Reviewer Create / Edit Drawer */}
+      <SlideOverDrawer
+        open={reviewerDrawerOpen}
+        onClose={() => setReviewerDrawerOpen(false)}
+        title={
+          editingReviewer ? 'Cập nhật hồ sơ chuyên gia phản biện' : 'Thêm chuyên gia phản biện'
+        }
+        subtitle="Danh mục chuẩn phục vụ đối chiếu xung đột lợi ích (COI) của Tòa soạn."
+      >
+        <form onSubmit={(e) => void handleSaveReviewer(e)} className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="field-label">Họ tên chuyên gia *</label>
+              <input
+                type="text"
+                required
+                value={rvName}
+                onChange={(e) => setRvName(e.target.value)}
+                placeholder="PGS.TS. Nguyễn Minh Anh"
+                className="field-input"
+              />
+            </div>
+            <div>
+              <label className="field-label">Học hàm / Học vị *</label>
+              <input
+                type="text"
+                required
+                value={rvTitle}
+                onChange={(e) => setRvTitle(e.target.value)}
+                className="field-input"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="field-label">Cơ quan công tác *</label>
+              <input
+                type="text"
+                required
+                value={rvAffiliation}
+                onChange={(e) => setRvAffiliation(e.target.value)}
+                className="field-input"
+              />
+            </div>
+            <div>
+              <label className="field-label">Đơn vị / Khoa *</label>
+              <input
+                type="text"
+                required
+                value={rvUnit}
+                onChange={(e) => setRvUnit(e.target.value)}
+                className="field-input"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="field-label">Chuyên môn hẹp (cách nhau dấu phẩy)</label>
+            <input
+              type="text"
+              value={rvSpecialties}
+              onChange={(e) => setRvSpecialties(e.target.value)}
+              placeholder="Trí tuệ nhân tạo, Luật kinh tế"
+              className="field-input"
+            />
+          </div>
+
+          <div>
+            <label className="field-label">Từ khóa (cách nhau dấu phẩy)</label>
+            <input
+              type="text"
+              value={rvKeywords}
+              onChange={(e) => setRvKeywords(e.target.value)}
+              placeholder="LLM, Thị giác máy tính"
+              className="field-input"
+            />
+          </div>
+
+          <label className="flex items-center gap-2 text-[14px] text-[var(--ink)] cursor-pointer">
+            <input
+              type="checkbox"
+              checked={rvInternal}
+              onChange={(e) => setRvInternal(e.target.checked)}
+            />
+            <span>Cán bộ nội bộ Trường Đại học Trưng Vương (để cảnh báo COI cùng đơn vị)</span>
+          </label>
+
+          <div className="flex justify-end gap-2 pt-3 border-t border-[var(--line)]">
+            <button
+              type="button"
+              onClick={() => setReviewerDrawerOpen(false)}
+              className="btn-secondary"
+            >
+              Hủy
+            </button>
+            <button type="submit" disabled={submittingReviewer} className="btn-primary">
+              {submittingReviewer
+                ? 'Đang lưu...'
+                : editingReviewer
+                  ? 'Lưu thay đổi'
+                  : 'Lưu chuyên gia'}
+            </button>
+          </div>
+        </form>
+      </SlideOverDrawer>
     </div>
   );
 }

@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  AlertTriangle,
-  ArrowLeftRight,
-  BookOpen,
-  Clock,
-  FolderKanban,
-  Play,
-  Scale,
-  ShieldCheck,
-} from 'lucide-react';
-import {
   JOURNAL_12_STEPS,
   QD402_STAGES,
   type ActiveNavSection,
@@ -50,6 +40,12 @@ export function ExecutiveDashboardView({
   const [aiError, setAiError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  const pendingExtensions = projects.filter(
+    (p) =>
+      p.lifecycleStatus !== 'REJECTED' &&
+      p.lifecycleStatus !== 'WITHDRAWN' &&
+      p.extensionStatus === 'PENDING',
+  );
   const overdueOrSoonProjects =
     dashboardSummary?.overdueOrSoonProjects ??
     projects.filter(
@@ -68,6 +64,8 @@ export function ExecutiveDashboardView({
         m.lifecycleStatus !== 'REJECTED' &&
         m.lifecycleStatus !== 'WITHDRAWN',
     );
+  const pendingOutputsCount = outputs.filter((o) => o.status === 'Chờ thẩm định').length;
+
   const totalProjects = dashboardSummary?.totalProjects ?? projects.length;
   const closedProjectsCount = projects.filter(
     (p) => p.lifecycleStatus === 'REJECTED' || p.lifecycleStatus === 'WITHDRAWN',
@@ -79,7 +77,9 @@ export function ExecutiveDashboardView({
     projects.filter((p) => Boolean(p.linkedManuscriptId)).length;
   const totalConvertedHours =
     dashboardSummary?.totalConvertedHours ??
-    outputs.reduce((acc, r) => acc + r.convertedHours, 0);
+    outputs
+      .filter((r) => r.status === 'Đã thẩm định')
+      .reduce((acc, r) => acc + r.convertedHours, 0);
   const totalOutputs = dashboardSummary?.totalOutputs ?? outputs.length;
 
   useEffect(() => {
@@ -129,96 +129,146 @@ export function ExecutiveDashboardView({
     }
   };
 
+  const priorityCount =
+    pendingExtensions.length + overdueOrSoonProjects.length + stalledManuscripts.length;
+
   return (
-    <div className="space-y-6">
-      {/* Compact KPI Strip — single calm divided surface (Linear-style) */}
-      <section className="bg-white border border-slate-200 rounded-xl grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+    <div className="space-y-8">
+      {/* View Header — ONE primary button */}
+      <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
+        <div className="min-w-0">
+          <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
+            Điều hành &amp; Cảnh báo tiến độ
+          </h1>
+          <p className="text-[15px] text-[var(--muted)] mt-1">
+            Số liệu trực tiếp từ đề tài QĐ 402, Tòa soạn Tạp chí 12 bước và bảng giờ chuẩn QĐ 287.
+          </p>
+        </div>
+
+        {activeAccount.permissions.canRunExecutiveAI && (
+          <button
+            type="button"
+            onClick={handleRunExecutiveBrief}
+            disabled={isAnalyzing}
+            className="btn-primary shrink-0"
+          >
+            <span>
+              {isAnalyzing ? 'Đang tổng hợp báo cáo...' : 'Tổng hợp báo cáo điều hành'}
+            </span>
+          </button>
+        )}
+      </div>
+
+      {/* Flat Typographic Stat Ledger — directly on ground */}
+      <section
+        aria-label="Chỉ số tổng hợp KH&CN"
+        className="border-y border-[var(--line)] py-5 grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-6"
+      >
         <button
           type="button"
           onClick={() => onNavigate('qd402')}
-          className="text-left p-5 hover:bg-slate-50/70 transition-colors"
+          className="group text-left space-y-1.5 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Đề tài KH&amp;CN (QĐ 402)</span>
-            <FolderKanban className="w-4 h-4 text-[#1E3A8A]" />
+          <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
+            Đề tài KH&amp;CN (QĐ 402)
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{totalProjects}</p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            <span className={overdueOrSoonProjects.length > 0 ? 'text-red-700 font-medium' : ''}>
-              {overdueOrSoonProjects.length} quá hạn / sắp đến hạn
+          <div className="font-editorial text-[36px] leading-none tabular-nums text-[var(--ink)]">
+            {totalProjects}
+          </div>
+          <div className="text-[14px] text-[var(--ink)] flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={
+                  overdueOrSoonProjects.length > 0
+                    ? 'status-dot status-dot--danger'
+                    : 'status-dot status-dot--ink'
+                }
+                aria-hidden="true"
+              />
+              {overdueOrSoonProjects.length} sắp/quá hạn
             </span>
-          </p>
+            {pendingExtensions.length > 0 && (
+              <span className="text-[var(--muted)]">· {pendingExtensions.length} xin gia hạn</span>
+            )}
+          </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('journal')}
-          className="text-left p-5 hover:bg-slate-50/70 transition-colors"
+          className="group text-left space-y-1.5 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Bản thảo Tạp chí (12 bước)</span>
-            <BookOpen className="w-4 h-4 text-[#1E3A8A]" />
+          <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
+            Bản thảo Tạp chí
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">{totalManuscripts}</p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            <span className={stalledManuscripts.length > 0 ? 'text-red-700 font-medium' : ''}>
-              {stalledManuscripts.length} phản biện &gt; 14 ngày
-            </span>
-          </p>
+          <div className="font-editorial text-[36px] leading-none tabular-nums text-[var(--ink)]">
+            {totalManuscripts}
+          </div>
+          <div className="text-[14px] text-[var(--ink)] inline-flex items-center gap-1.5 tabular-nums">
+            <span
+              className={
+                stalledManuscripts.length > 0
+                  ? 'status-dot status-dot--danger'
+                  : 'status-dot status-dot--ink'
+              }
+              aria-hidden="true"
+            />
+            <span>{stalledManuscripts.length} phản biện quá 14 ngày</span>
+          </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('qd287_hemis')}
-          className="text-left p-5 hover:bg-slate-50/70 transition-colors"
+          className="group text-left space-y-1.5 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Liên thông &amp; QĐ 287</span>
-            <Scale className="w-4 h-4 text-[#1E3A8A]" />
+          <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
+            Giờ NCKH đã thẩm định
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
+          <div className="font-editorial text-[36px] leading-none tabular-nums text-[var(--ink)]">
             {totalConvertedHours.toFixed(1)}h
-          </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            {linkedCount} đề tài liên thông · {totalOutputs} sản phẩm HEMIS
-          </p>
+          </div>
+          <div className="text-[14px] text-[var(--ink)] tabular-nums">
+            {linkedCount} liên thông · {totalOutputs} sản phẩm
+            {pendingOutputsCount > 0 ? ` (${pendingOutputsCount} chờ duyệt)` : ''}
+          </div>
         </button>
 
         <button
           type="button"
           onClick={() => onNavigate('ai_governance')}
-          className="text-left p-5 hover:bg-slate-50/70 transition-colors"
+          className="group text-left space-y-1.5 cursor-pointer"
         >
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500">
-            <span>Kiểm soát AI &amp; PII Guard</span>
-            <ShieldCheck className="w-4 h-4 text-[#1E3A8A]" />
+          <div className="text-[13px] font-medium text-[var(--muted)] group-hover:text-[var(--ink)]">
+            Đề xuất AI chờ duyệt
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900 tabular-nums">
-            {dashboardSummary?.pendingProposalsCount ?? 0} chờ duyệt
-          </p>
-          <p className="mt-1 text-xs text-slate-500 tabular-nums">
-            {dashboardSummary?.totalAiRuns ?? 0} lượt AI · {dashboardSummary?.totalPiiMasked ?? 0} PII đã che
-          </p>
+          <div className="font-editorial text-[36px] leading-none tabular-nums text-[var(--ink)]">
+            {dashboardSummary?.pendingProposalsCount ?? 0}
+          </div>
+          <div className="text-[14px] text-[var(--ink)] tabular-nums">
+            {dashboardSummary?.totalAiRuns ?? 0} lượt phân tích ·{' '}
+            {dashboardSummary?.totalPiiMasked ?? 0} PII đã ẩn
+          </div>
         </button>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Phân bổ 07 giai đoạn QĐ 402</h2>
-              <p className="text-xs text-slate-500 mt-0.5">Thống kê trực tiếp từ máy chủ</p>
-            </div>
+      {/* 12-Column Split: 07-Stage Ledger + Priority Queue */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <section className="lg:col-span-5">
+          <div className="flex items-baseline justify-between gap-3 mb-3">
+            <h2 className="font-editorial text-[22px] text-[var(--ink)]">
+              Phân bổ 07 giai đoạn QĐ 402
+            </h2>
             <button
               type="button"
               onClick={() => onNavigate('qd402')}
-              className="text-xs font-medium text-[#1E3A8A] hover:underline whitespace-nowrap"
+              className="link-draw text-[13px] font-medium text-[var(--action)] shrink-0"
             >
-              Mở phân hệ 1
+              Xem danh mục →
             </button>
           </div>
 
-          <div className="divide-y divide-slate-100">
+          <div className="border-t border-[var(--line)] divide-y divide-[var(--line)]">
             {QD402_STAGES.map((stage, idx) => {
               const count =
                 dashboardSummary?.projectsByStage?.[stage] ??
@@ -228,165 +278,204 @@ export function ExecutiveDashboardView({
                     p.lifecycleStatus !== 'REJECTED' &&
                     p.lifecycleStatus !== 'WITHDRAWN',
                 ).length;
-              const widthPct = activeProjectsTotal ? Math.round((count / activeProjectsTotal) * 100) : 0;
+              const widthPct = activeProjectsTotal
+                ? Math.round((count / activeProjectsTotal) * 100)
+                : 0;
               return (
-                <div key={stage} className="py-2.5 flex items-center justify-between gap-4">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between text-xs mb-1.5">
-                      <span className="font-medium text-slate-700 truncate">
-                        0{idx + 1}. {stage}
+                <div key={stage} className="py-3 space-y-2">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="text-[15px] text-[var(--ink)] truncate">
+                      <span className="font-mono text-[13px] text-[var(--muted)] mr-2">
+                        0{idx + 1}
                       </span>
-                      <span className="font-mono text-slate-900 font-semibold tabular-nums">{count}</span>
-                    </div>
-                    <div className="h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-[#1E3A8A] rounded-full transition-all"
-                        style={{ width: `${Math.max(widthPct, count > 0 ? 8 : 0)}%` }}
-                      />
-                    </div>
+                      {stage}
+                    </span>
+                    <span className="font-mono text-[15px] font-medium text-[var(--ink)] tabular-nums">
+                      {count}
+                    </span>
+                  </div>
+                  <div className="h-[2px] w-full bg-[var(--g-alt)] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--ink)] transition-all"
+                      style={{ width: `${Math.max(widthPct, count > 0 ? 6 : 0)}%` }}
+                    />
                   </div>
                 </div>
               );
             })}
             {closedProjectsCount > 0 && (
-              <div className="pt-2.5 mt-1 flex items-center justify-between text-xs text-slate-500">
+              <div className="py-3 flex items-baseline justify-between text-[14px] text-[var(--muted)]">
                 <span>Đã đóng (Từ chối / Đã rút)</span>
-                <span className="font-mono font-semibold text-slate-600 tabular-nums">{closedProjectsCount}</span>
+                <span className="font-mono font-medium text-[var(--ink)] tabular-nums">
+                  {closedProjectsCount}
+                </span>
               </div>
             )}
           </div>
         </section>
 
-        <section className="lg:col-span-7 bg-white border border-slate-200 rounded-xl overflow-hidden">
-          <div className="flex items-center justify-between px-5 py-3.5 border-b border-slate-200 bg-slate-50/60">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Cảnh báo rủi ro tiến độ (thời gian thực)</h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Đề tài sắp/quá hạn QĐ 402 &amp; bản thảo phản biện &gt; 14 ngày
-              </p>
-            </div>
-            <span className="inline-flex items-center gap-1.5 text-xs font-mono text-slate-600 tabular-nums">
-              <ArrowLeftRight className="w-3.5 h-3.5 text-[#1E3A8A]" />
-              {overdueOrSoonProjects.length + stalledManuscripts.length} mục cần xử lý
+        <section className="lg:col-span-7">
+          <div className="flex items-baseline justify-between gap-3 mb-3">
+            <h2 className="font-editorial text-[22px] text-[var(--ink)]">Hàng đợi cần xử lý</h2>
+            <span className="font-mono text-[13px] text-[var(--muted)] tabular-nums">
+              {priorityCount} mục
             </span>
           </div>
 
-          <div className="divide-y divide-slate-100">
-            {overdueOrSoonProjects.length === 0 && stalledManuscripts.length === 0 && (
-              <div className="p-6 text-center text-xs text-slate-500">
-                Hiện không có đề tài quá hạn hay bản thảo ngưng trệ.
-              </div>
-            )}
+          <div className="ledger-sheet overflow-hidden">
+            <div className="divide-y divide-[var(--line)]">
+              {priorityCount === 0 && (
+                <div className="p-8 text-center text-[15px] text-[var(--muted)]">
+                  Không có đề nghị gia hạn, đề tài quá hạn hay bản thảo ngưng trệ.
+                </div>
+              )}
 
-            {overdueOrSoonProjects.map((p) => {
-              const isOverdue = p.daysUntilDeadline < 0;
-              return (
+              {pendingExtensions.map((p) => (
                 <div
-                  key={p.id}
-                  className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
+                  key={`ext-${p.id}`}
+                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--g-main)]/60"
                 >
                   <div className="min-w-0">
-                    <div className="flex items-center gap-2 text-xs text-slate-500">
-                      <span className="font-mono font-semibold text-slate-900">{p.code}</span>
+                    <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)]">
+                      <span className="status-dot status-dot--action" aria-hidden="true" />
+                      <span className="font-mono font-medium text-[var(--ink)]">{p.code}</span>
                       <span>·</span>
-                      <span>{p.stage}</span>
-                      <span>·</span>
-                      <span>{p.principalInvestigator}</span>
+                      <span className="text-[var(--ink)]">
+                        Xin gia hạn đến {p.extensionRequestedDate}
+                      </span>
                     </div>
-                    <p className="text-sm font-medium text-slate-900 mt-1 line-clamp-1">{p.title}</p>
+                    <p className="text-[15px] font-medium text-[var(--ink)] mt-1 line-clamp-1">
+                      {p.title}
+                    </p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
-                    <span
-                      className={`inline-flex items-center gap-1.5 text-xs font-medium tabular-nums ${
-                        isOverdue ? 'text-red-700' : 'text-amber-700'
-                      }`}
-                    >
-                      <AlertTriangle className="w-3.5 h-3.5" />
-                      {isOverdue
-                        ? `Quá hạn ${Math.abs(p.daysUntilDeadline)} ngày`
-                        : `Còn ${p.daysUntilDeadline} ngày`}
-                    </span>
+                    <span className="text-[13px] text-[var(--muted)]">Chờ duyệt</span>
                     <button
                       type="button"
                       onClick={() => {
                         onSelectProject(p.id);
                         onNavigate('qd402');
                       }}
-                      className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+                      className="btn-secondary btn-sm"
                     >
-                      Xem hồ sơ
+                      Xét duyệt
                     </button>
                   </div>
                 </div>
-              );
-            })}
+              ))}
 
-            {stalledManuscripts.map((m) => (
-              <div
-                key={m.id}
-                className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <span className="font-mono font-semibold text-slate-900">{m.code}</span>
-                    <span>·</span>
-                    <span>{JOURNAL_12_STEPS[m.step - 1]}</span>
-                    <span>·</span>
-                    <span>{m.correspondingAuthor}</span>
-                  </div>
-                  <p className="text-sm font-medium text-slate-900 mt-1 line-clamp-1">{m.titleVi}</p>
-                </div>
-                <div className="flex items-center gap-3 shrink-0">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-red-700 tabular-nums">
-                    <Clock className="w-3.5 h-3.5" />
-                    Chờ phản biện {m.daysInCurrentStep} ngày
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onSelectManuscript(m.id);
-                      onNavigate('journal');
-                    }}
-                    className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 whitespace-nowrap"
+              {overdueOrSoonProjects.map((p) => {
+                const isOverdue = p.daysUntilDeadline < 0;
+                return (
+                  <div
+                    key={p.id}
+                    className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--g-main)]/60"
                   >
-                    Xử lý bài báo
-                  </button>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)]">
+                        <span
+                          className={
+                            isOverdue
+                              ? 'status-dot status-dot--danger'
+                              : 'status-dot status-dot--open'
+                          }
+                          aria-hidden="true"
+                        />
+                        <span className="font-mono font-medium text-[var(--ink)]">{p.code}</span>
+                        <span>·</span>
+                        <span>{p.stage}</span>
+                        <span>·</span>
+                        <span>{p.principalInvestigator}</span>
+                      </div>
+                      <p className="text-[15px] font-medium text-[var(--ink)] mt-1 line-clamp-1">
+                        {p.title}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 shrink-0">
+                      <span
+                        className={`text-[13px] font-medium tabular-nums ${
+                          isOverdue ? 'text-[#9E2A2B]' : 'text-[var(--ink)]'
+                        }`}
+                      >
+                        {isOverdue
+                          ? `Quá hạn ${Math.abs(p.daysUntilDeadline)} ngày`
+                          : `Còn ${p.daysUntilDeadline} ngày`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelectProject(p.id);
+                          onNavigate('qd402');
+                        }}
+                        className="btn-secondary btn-sm"
+                      >
+                        Mở hồ sơ
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {stalledManuscripts.map((m) => (
+                <div
+                  key={m.id}
+                  className="px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-[var(--g-main)]/60"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--muted)]">
+                      <span className="status-dot status-dot--danger" aria-hidden="true" />
+                      <span className="font-mono font-medium text-[var(--ink)]">{m.code}</span>
+                      <span>·</span>
+                      <span>{JOURNAL_12_STEPS[m.step - 1]}</span>
+                      <span>·</span>
+                      <span>{m.correspondingAuthor}</span>
+                    </div>
+                    <p className="text-[15px] font-medium text-[var(--ink)] mt-1 line-clamp-1">
+                      {m.titleVi}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3 shrink-0">
+                    <span className="text-[13px] font-medium text-[#9E2A2B] tabular-nums">
+                      Chờ {m.daysInCurrentStep} ngày
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSelectManuscript(m.id);
+                        onNavigate('journal');
+                      }}
+                      className="btn-secondary btn-sm"
+                    >
+                      Xử lý bài báo
+                    </button>
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
       </div>
 
+      {/* Bottom AI Brief */}
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
           <div>
-            <h2 className="text-sm font-semibold text-slate-900">
-              Trợ lý AI Điều hành &amp; Cảnh báo Tiến độ (Prompt 2.4)
+            <h2 className="font-editorial text-[22px] text-[var(--ink)]">
+              Báo cáo điều hành KH&amp;CN
             </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Máy chủ tự đọc snapshot CSDL (server-authoritative) để tổng hợp rủi ro và 03 chỉ đạo ưu tiên.
+            <p className="text-[14px] text-[var(--muted)] mt-0.5">
+              Tổng hợp trực tiếp từ cơ sở dữ liệu thành điểm nghẽn và 03 chỉ đạo ưu tiên.
             </p>
           </div>
-          {activeAccount.permissions.canRunExecutiveAI ? (
-            <button
-              type="button"
-              onClick={handleRunExecutiveBrief}
-              disabled={isAnalyzing}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#1E3A8A] rounded-lg hover:bg-[#172D6B] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-            >
-              <Play className="w-3.5 h-3.5" />
-              <span>{isAnalyzing ? 'Đang tổng hợp báo cáo...' : 'Tổng hợp Báo cáo Điều hành AI'}</span>
-            </button>
-          ) : (
-            <span className="text-xs text-slate-500">
-              Quyền chạy Báo cáo Điều hành AI dành cho Ban Giám hiệu &amp; Quản lý NCKH.
+          {!activeAccount.permissions.canRunExecutiveAI && (
+            <span className="text-[13px] text-[var(--muted)]">
+              Dành cho Ban Giám hiệu và Phòng KHCN-ĐMST.
             </span>
           )}
         </div>
 
         <AIReportPanel
-          title="Báo cáo Điều hành KH&CN Trường Đại học Trưng Vương"
+          title="Báo cáo điều hành KH&CN — Trường Đại học Trưng Vương"
           markdown={aiResult?.markdown ?? null}
           structuredJson={aiResult?.structuredJson ?? null}
           isLoading={isAnalyzing}
@@ -396,7 +485,7 @@ export function ExecutiveDashboardView({
           piiMaskedCount={aiResult?.piiMaskedCount ?? 0}
           promptInjectionDetected={aiResult?.promptInjectionDetected ?? false}
           onRetry={handleRunExecutiveBrief}
-          emptyDescription="Nhấn 'Tổng hợp Báo cáo Điều hành AI' để máy chủ tổng hợp trực tiếp trạng thái thực tế từ cơ sở dữ liệu và trả về báo cáo 3 phần kèm JSON Schema."
+          emptyDescription="Chưa có bản tổng hợp trong phiên này. Chọn Tổng hợp báo cáo điều hành ở góc trên để tạo dự thảo mới."
         />
       </div>
     </div>

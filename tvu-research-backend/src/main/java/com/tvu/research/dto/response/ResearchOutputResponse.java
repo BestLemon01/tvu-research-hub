@@ -13,6 +13,7 @@ public class ResearchOutputResponse {
     private final Long id;
     private final String lecturerName;
     private final String lecturerCode;
+    private final String ownerUsername;
     private final String unit;
     private final String title;
     private final String categoryCode;
@@ -28,12 +29,14 @@ public class ResearchOutputResponse {
     private final String sourceOrigin;
     private final String statusCode;
     private final String status;
+    private final String reviewNote;
 
     public static ResearchOutputResponse from(ResearchOutputEntity entity) {
         return ResearchOutputResponse.builder()
                 .id(entity.getId())
                 .lecturerName(entity.getLecturerName())
                 .lecturerCode(entity.getLecturerCode())
+                .ownerUsername(entity.getOwnerUsername())
                 .unit(entity.getUnit())
                 .title(entity.getTitle())
                 .categoryCode(entity.getCategory().name())
@@ -49,6 +52,7 @@ public class ResearchOutputResponse {
                 .sourceOrigin(entity.getSourceOrigin())
                 .statusCode(entity.getStatus().name())
                 .status(entity.getStatus().getLabel())
+                .reviewNote(entity.getReviewNote())
                 .build();
     }
 }

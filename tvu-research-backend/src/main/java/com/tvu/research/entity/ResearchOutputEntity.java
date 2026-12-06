@@ -73,4 +73,10 @@ public class ResearchOutputEntity extends BaseAuditEntity {
 
     @Column(name = "source_manuscript_id", unique = true)
     private Long sourceManuscriptId;
+
+    @Column(name = "source_project_id", unique = true)
+    private Long sourceProjectId;
+
+    @Column(name = "review_note", length = 1000)
+    private String reviewNote;
 }

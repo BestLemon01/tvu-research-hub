@@ -1,17 +1,5 @@
 import { useState } from 'react';
-import {
-  ArrowRight,
-  BookOpen,
-  CheckCircle2,
-  FileDown,
-  FolderKanban,
-  HelpCircle,
-  LayoutDashboard,
-  Scale,
-  Search,
-  ShieldCheck,
-  Users,
-} from 'lucide-react';
+import { FileDown, Search } from 'lucide-react';
 import type { ActiveNavSection, SimulatedAccount, UserRoleKey } from '../types/academic';
 import type { RoleMatrixRowExport } from '../utils/exportGuideDocx';
 
@@ -20,14 +8,7 @@ interface UserGuideViewProps {
   onNavigate: (section: ActiveNavSection) => void;
 }
 
-type GuideCategory =
-  | 'ALL'
-  | 'ROLES'
-  | 'QD402'
-  | 'JOURNAL'
-  | 'SYNC'
-  | 'QD287'
-  | 'SAFETY';
+type GuideCategory = 'ALL' | 'ROLES' | 'QD402' | 'JOURNAL' | 'SYNC' | 'QD287' | 'SAFETY';
 
 interface GuideSection {
   id: string;
@@ -49,37 +30,37 @@ const ROLE_MATRIX_ROWS: Array<RoleMatrixRowExport & { roleKey: UserRoleKey }> = 
     roleKey: 'pi',
     roleLabel: 'Chủ nhiệm đề tài (PI)',
     scope: 'Giảng viên / Nghiên cứu viên các Khoa, Viện',
-    qd402: 'Đăng ký, sửa thuyết minh & Tự rà soát AI (chỉ hồ sơ cá nhân)',
-    journal: 'Nộp bài, chỉnh sửa bản thảo & Tự sơ loại AI',
-    qd287: 'Khai báo sản phẩm NCKH cá nhân',
+    qd402: 'Đăng ký, chỉnh sửa thuyết minh, xin gia hạn & tự rà soát AI (chỉ hồ sơ cá nhân)',
+    journal: 'Nộp bài, nhận ý kiến phản biện ẩn danh & gửi giải trình chỉnh sửa ở Bước 8',
+    qd287: 'Kê khai, sửa/xóa sản phẩm chưa thẩm định & theo dõi định mức 300h/năm',
     exec: 'Không truy cập',
   },
   {
     roleKey: 'research_manager',
     roleLabel: 'Quản lý NCKH',
     scope: 'Phòng KHCN-ĐMST',
-    qd402: 'Toàn quyền duyệt 07 giai đoạn, checklist, xuất TMP-04 & Chiều 1',
+    qd402: 'Duyệt 07 giai đoạn, checklist, duyệt gia hạn, nghiệm thu, xuất TMP-04 & Chiều 1',
     journal: 'Xem phối hợp toàn trường',
-    qd287: 'Thẩm định đạt QĐ 287 & Xuất CSV HEMIS',
-    exec: 'Xem & Chạy Báo cáo Điều hành AI',
+    qd287: 'Thẩm định đạt / yêu cầu bổ sung QĐ 287 & Xuất CSV HEMIS',
+    exec: 'Xem tổng quan & chạy Báo cáo Điều hành AI',
   },
   {
     roleKey: 'journal_manager',
     roleLabel: 'Quản lý Tạp chí',
     scope: 'Tòa soạn Tạp chí Khoa học ĐHTV',
     qd402: 'Xem tiến độ đề tài liên kết',
-    journal: 'Toàn quyền 12 bước, kiểm tra COI, phân công phản biện & Chiều 2',
+    journal: 'Điều phối 12 bước, kiểm tra COI, quản lý Danh mục chuyên gia, tổng hợp phản biện & Chiều 2',
     qd287: 'Xem dữ liệu sau khi đồng bộ DOI',
-    exec: 'Theo dõi cảnh báo phản biện',
+    exec: 'Theo dõi cảnh báo phản biện quá hạn',
   },
   {
     roleKey: 'executive_board',
     roleLabel: 'Ban Giám hiệu',
     scope: 'Lãnh đạo Trường & Quản trị hệ thống',
-    qd402: 'Giám sát tổng thể & Nhật ký phê duyệt',
-    journal: 'Giám sát tổng thể 12 bước',
-    qd287: 'Xem tổng hợp giờ chuẩn & Xuất CSV HEMIS',
-    exec: 'Toàn quyền Báo cáo Điều hành AI, MCP & Audit Log',
+    qd402: 'Giám sát tổng thể, duyệt đề xuất AI & xem lịch sử xử lý',
+    journal: 'Giám sát tổng thể 12 bước & danh mục chuyên gia',
+    qd287: 'Xem tổng hợp giờ chuẩn toàn trường & Xuất CSV HEMIS',
+    exec: 'Toàn quyền Báo cáo Điều hành AI, Quản trị tài khoản & Nhật ký thẩm định',
   },
 ];
 
@@ -88,29 +69,29 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'roles-intro',
     category: 'ROLES',
     number: '01',
-    title: 'Hệ thống Xác thực JWT & Phân quyền Server-Side (04 Vai trò)',
+    title: 'Phân quyền 04 vai trò & tìm nhanh toàn hệ thống (Ctrl+K)',
     summary:
-      'Mọi yêu cầu API đều xác thực qua JWT HS256 và kiểm soát phân quyền @PreAuthorize trên máy chủ Spring Boot (có cô lập dữ liệu Chủ nhiệm đề tài chống IDOR).',
+      'Mọi thao tác được kiểm soát theo đúng vai trò nghiệp vụ và phạm vi dữ liệu; nhấn Ctrl+K bất kỳ lúc nào để mở nhanh đề tài, bản thảo, giảng viên hoặc phân hệ.',
     steps: [
       {
         stepTitle: 'Chủ nhiệm đề tài (PI)',
         detail:
-          'Xem danh sách đề tài và bản thảo của cá nhân, đăng ký đề tài mới, cập nhật thuyết minh khi có yêu cầu bổ sung (TMP-04), chạy AI tự kiểm tra hồ sơ trước khi nộp và khai báo giờ NCKH chờ thẩm định. Không thể xem hồ sơ của chủ nhiệm khác hoặc tự duyệt giai đoạn.',
+          'Chỉ nhìn thấy và thao tác trên hồ sơ đề tài, bản thảo và sản phẩm NCKH của chính mình. Có thể nộp đề nghị gia hạn, gửi giải trình chỉnh sửa phản biện ở Bước 8 và bổ sung minh chứng QĐ 287 khi được yêu cầu.',
       },
       {
         stepTitle: 'Quản lý NCKH (Phòng KHCN-ĐMST)',
         detail:
-          'Tiếp nhận hồ sơ đề tài, chạy AI rà soát 07 thành phần hồ sơ QĐ 402 (Prompt 2.1), cập nhật từng mục checklist, xuất thông báo Mẫu TMP-04 (.docx), phê duyệt chuyển 07 giai đoạn, kích hoạt Liên thông Chiều 1 sang Tạp chí, thẩm định giờ NCKH QĐ 287 và xuất CSV HEMIS.',
+          'Thẩm định 07 thành phần QĐ 402 (cập nhật trạng thái và ghi chú minh chứng trực tiếp), phê duyệt/từ chối gia hạn, ghi nhận xếp loại Hội đồng Nghiệm thu, kích hoạt Liên thông Chiều 1 và thẩm định giờ NCKH QĐ 287.',
       },
       {
         stepTitle: 'Quản lý Tạp chí (Tòa soạn Tạp chí Khoa học)',
         detail:
-          'Điều phối quy trình xuất bản 12 bước, chạy AI sơ loại thể thức & tóm tắt 150 từ (Prompt 2.2), kiểm tra Xung đột lợi ích (COI) trước khi mời chuyên gia phản biện, tra cứu DOI qua Crossref, cấp mã DOI ở Bước 12 và kích hoạt Liên thông Chiều 2 về Đề tài & Kho NCKH.',
+          'Quản lý riêng Hàng đợi Bản thảo và Danh mục Chuyên gia, ghi nhận tỷ lệ trùng lặp Bước 3, mời hoặc gỡ phản biện có kiểm tra COI, lập phiếu tổng hợp phản biện ẩn danh theo vòng (R1/R2) và cấp DOI Chiều 2.',
       },
       {
-        stepTitle: 'Ban Giám hiệu',
+        stepTitle: 'Ban Giám hiệu & Quản trị',
         detail:
-          'Theo dõi toàn cảnh 07 giai đoạn QĐ 402 và 12 bước Tòa soạn theo thời gian thực, giám sát cảnh báo quá hạn/ngưng trệ phản biện >14 ngày, chạy Trợ lý AI Điều hành (Prompt 2.4), kiểm tra các công cụ MCP và rà soát Nhật ký Phê duyệt Con người.',
+          'Giám sát cảnh báo quá hạn, đề nghị gia hạn chờ duyệt, chạy Báo cáo Điều hành AI, quản lý tài khoản (thu hồi phiên đăng nhập ngay khi đổi quyền/khóa) và tra cứu Nhật ký thẩm định.',
       },
     ],
   },
@@ -118,26 +99,26 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'qd402-guide',
     category: 'QD402',
     number: '02',
-    title: 'Phân hệ 1: Quản lý Đề tài KH&CN 07 Giai đoạn (QĐ 402)',
+    title: 'Phân hệ 1: Quản lý đề tài KH&CN 07 giai đoạn (QĐ 402)',
     summary:
-      'Rà soát tính hợp lệ của hồ sơ thuyết minh theo 07 thành phần bắt buộc, phát hiện mâu thuẫn Mục tiêu – Nội dung – Sản phẩm và xuất Thông báo yêu cầu bổ sung Mẫu TMP-04 (.docx).',
+      'Hồ sơ chi tiết chia 4 thẻ rõ ràng: Tổng quan & Xử lý, Thuyết minh & Đính kèm, Trợ lý AI và Lịch sử hồ sơ.',
     targetNav: 'qd402',
     targetLabel: 'Mở Phân hệ 1 (QĐ 402)',
     steps: [
       {
-        stepTitle: 'Bước 1 — Tìm kiếm, lọc giai đoạn hoặc tiếp nhận hồ sơ mới',
+        stepTitle: 'Bước 1 — Đăng ký / Tiếp nhận hồ sơ qua bảng trượt',
         detail:
-          'Sử dụng bộ lọc 07 giai đoạn (Tiếp nhận → Xét duyệt → Giao nhiệm vụ → Theo dõi tiến độ → Nghiệm thu → Hoàn thiện → Lưu trữ). Nhấn "Đăng ký đề tài mới" / "Tiếp nhận hồ sơ mới" để khởi tạo hồ sơ đề tài.',
+          'Nhấn "Đăng ký đề tài mới" (hoặc "Tiếp nhận hồ sơ mới") để nhập tên đề tài, chủ nhiệm, kinh phí, ngày bắt đầu, hạn hoàn thành và thuyết minh ban đầu.',
       },
       {
-        stepTitle: 'Bước 2 — Nạp nội dung Thuyết minh và Rà soát bằng AI (Prompt 2.1)',
+        stepTitle: 'Bước 2 — Kiểm tra 07 thành phần, xin gia hạn & rà soát AI',
         detail:
-          'Chọn đề tài cần thẩm định, kiểm tra bảng 07 thành phần bắt buộc, dán nội dung thuyết minh hoặc tải tệp .docx / .pdf / .txt / .md rồi nhấn "Rà soát Hồ sơ bằng AI (Prompt 2.1)". Hệ thống trả về báo cáo 3 phần (kèm dự thảo TMP-04), tab JSON Schema và tạo AI Proposal chờ người dùng xác nhận.',
+          'Tại thẻ "Tổng quan & Xử lý", cán bộ đánh dấu từng mục checklist và lưu ghi chú minh chứng trực tiếp. Chủ nhiệm hoặc cán bộ có thể gửi "Xin gia hạn" để Phòng KHCN-ĐMST phê duyệt. Mở thẻ "Thuyết minh & Đính kèm" để trích xuất .docx/.pdf (tối đa 120.000 ký tự) và chuyển sang thẻ "Trợ lý AI" để chạy Prompt 2.1.',
       },
       {
-        stepTitle: 'Bước 3 — Cán bộ Quản lý KH&CN ra quyết định (Human-in-the-loop)',
+        stepTitle: 'Bước 3 — Cổng điều kiện Nghiệm thu & Lưu trữ',
         detail:
-          'AI không tự ý thay đổi trạng thái hồ sơ. Cán bộ xác nhận Proposal hoặc tự cập nhật checklist, xuất file Mẫu TMP-04 (.docx), yêu cầu bổ sung hoặc phê duyệt chuyển giai đoạn tiếp theo. Mọi thao tác đều được ghi vào Nhật ký Phê duyệt và đồng bộ realtime (SSE).',
+          'Khi duyệt chuyển sang "Nghiệm thu", hệ thống kiểm tra không còn mục 1–6 nào Chưa đạt, ghi nhận xếp loại Hội đồng (Xuất sắc / Khá / Đạt) + Số Quyết định và tự động tạo bản ghi 240h tại Sheet NV QĐ 287 (chờ thẩm định). Giai đoạn "Lưu trữ" yêu cầu đủ 7/7 thành phần Đạt.',
       },
     ],
     notes: [
@@ -148,26 +129,26 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'journal-guide',
     category: 'JOURNAL',
     number: '03',
-    title: 'Phân hệ 2: Tòa soạn Tạp chí Khoa học (12 Bước Xuất bản)',
+    title: 'Phân hệ 2: Tòa soạn Tạp chí Khoa học (12 bước xuất bản)',
     summary:
-      'Quản lý bản thảo từ lúc tiếp nhận đến khi cấp mã DOI, hỗ trợ sơ loại cấu trúc Việt/Anh, tóm tắt 150 từ và đối chiếu CSDL Chuyên gia kèm cảnh báo xung đột lợi ích (COI).',
+      'Tách biệt Hàng đợi Bản thảo với Danh mục Chuyên gia, bảo mật phản biện kín hai chiều theo từng vòng R1/R2.',
     targetNav: 'journal',
     targetLabel: 'Mở Phân hệ 2 (Tạp chí)',
     steps: [
       {
-        stepTitle: 'Bước 1 — Theo dõi hàng đợi và cảnh báo ngưng trệ > 14 ngày',
+        stepTitle: 'Bước 1 — Sơ loại, ghi nhận tỷ lệ trùng lặp & chạy AI (Prompt 2.2)',
         detail:
-          'Lọc bản thảo theo nhóm bước (Bước 1–4: Sơ loại & BTV; Bước 5–9: Phản biện kín; Bước 10–12: Duyệt đăng & DOI). Các bài ở Bước 6 quá 14 ngày chưa có kết quả phản biện sẽ tự động gắn cảnh báo đỏ.',
+          'Ghi nhận tỷ lệ trùng lặp (%) ngay tại thẻ "Quy trình & Xuất bản" (cảnh báo khi ≥ 20%). Chuyển sang thẻ "Bản thảo & Trợ lý AI" để trích xuất file Word/PDF và chạy AI sơ loại cấu trúc Việt/Anh.',
       },
       {
-        stepTitle: 'Bước 2 — Sơ loại Bản thảo & Gợi ý Phản biện AI (Prompt 2.2)',
+        stepTitle: 'Bước 2 — Mời / Gỡ chuyên gia phản biện & lập phiếu tổng hợp ẩn danh',
         detail:
-          'Chọn bản thảo, nạp tệp .docx / .pdf hoặc nội dung bài báo rồi nhấn "Sơ loại & Gợi ý Phản biện AI (Prompt 2.2)". AI kiểm tra đủ 8 mục cấu trúc bài báo, viết tóm tắt 150 từ và gợi ý chuyên ngành hẹp + từ khóa.',
+          'Tại thẻ "Phản biện & Chỉnh sửa", hệ thống tự động cảnh báo xung đột lợi ích (COI) cùng đơn vị hoặc trùng tác giả. Tòa soạn có thể gỡ phân công khi cần và lưu "Phiếu tổng hợp phản biện ẩn danh" (hệ thống tự che tên chuyên gia thành [Phản biện ẩn danh] trước khi hiển thị cho tác giả).',
       },
       {
-        stepTitle: 'Bước 3 — Kiểm tra Xung đột lợi ích (COI) & Mời phản biện',
+        stepTitle: 'Bước 3 — Tác giả chỉnh sửa ở Bước 8 & duyệt đăng',
         detail:
-          'Hệ thống tự động đối chiếu đơn vị công tác giữa tác giả và chuyên gia phản biện để cảnh báo nếu cùng khoa/đơn vị (bắt buộc xác nhận ngoại lệ có lý do nếu vẫn mời). Quản lý Tạp chí điều phối chuyển bước tuần tự theo quy trình 12 bước.',
+          'Khi bản thảo ở Bước 8, tác giả xem ý kiến phản biện ẩn danh, nhập "Giải trình chỉnh sửa" và gửi lại để bản thảo tự chuyển sang Bước 9 (Thẩm định sau sửa). Khi xuất bản ở Bước 12, từ chối hoặc rút bài, hệ thống tự giải phóng số lượng đang phản biện của chuyên gia.',
       },
     ],
   },
@@ -175,21 +156,21 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'two-way-sync',
     category: 'SYNC',
     number: '04',
-    title: 'Cơ chế Liên thông Dữ liệu 2 Chiều (Đề tài ↔ Tạp chí)',
+    title: 'Liên thông dữ liệu 2 chiều (Đề tài ↔ Tạp chí ↔ QĐ 287)',
     summary:
-      'Loại bỏ nhập liệu thủ công lặp lại giữa Phòng KHCN-ĐMST và Tòa soạn Tạp chí, tự động khép kín vòng đời đề tài tới Kho NCKH và dữ liệu HEMIS.',
+      'Loại bỏ nhập liệu lặp lại giữa Phòng KHCN-ĐMST và Tòa soạn Tạp chí, tự động khép kín hồ sơ công bố.',
     targetNav: 'qd402',
     targetLabel: 'Mở Phân hệ Đề tài QĐ 402',
     steps: [
       {
         stepTitle: 'Chiều 1 (Đề tài Nghiệm thu → Bản thảo Tạp chí)',
         detail:
-          'Quản lý NCKH mở đề tài đã đạt giai đoạn Nghiệm thu trở lên và nhấn "Chuyển Metadata sang Tạp chí (Chiều 1)". Hệ thống trích xuất mã đề tài, tiêu đề, tác giả, tóm tắt và từ khóa tạo bản thảo mới ở Bước 1 bên Tòa soạn (có khóa chống trùng lặp).',
+          'Từ giai đoạn Nghiệm thu trở lên, Phòng KHCN-ĐMST nhấn "Chuyển sang Tạp chí (Chiều 1)" để khởi tạo bản thảo Bước 1 kèm metadata đề tài (có chống trùng lặp).',
       },
       {
-        stepTitle: 'Chiều 2 (Xuất bản Bước 12 & Cấp DOI → Đề tài QĐ 402 & HEMIS)',
+        stepTitle: 'Chiều 2 (Cấp DOI Bước 12 → Đề tài QĐ 402 & Sheet BBKH)',
         detail:
-          'Quản lý Tạp chí mở bản thảo đã duyệt đăng có liên kết đề tài, nhập mã DOI (có thể xác minh trực tiếp qua Crossref), Tập/Số, Năm xuất bản và nhấn "Cấp DOI & Đồng bộ Chiều 2". Hệ thống cập nhật DOI về hồ sơ đề tài (chuyển Lưu trữ) và tạo bản ghi tương ứng tại Sheet BBKH của HEMIS.',
+          'Tòa soạn kiểm tra DOI qua Crossref và nhấn "Cấp DOI & Đồng bộ Chiều 2". Hệ thống cập nhật DOI, đánh dấu Đạt mục 7 (Minh chứng sản phẩm) của đề tài liên kết, chuyển đề tài sang Lưu trữ và tạo bản ghi Sheet BBKH ở trạng thái Chờ thẩm định.',
       },
     ],
   },
@@ -197,26 +178,26 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'qd287-hemis',
     category: 'QD287',
     number: '05',
-    title: 'Quy đổi Giờ NCKH (QĐ 287) & Chuẩn hóa Xuất Dữ liệu HEMIS',
+    title: 'Quy đổi giờ NCKH (QĐ 287) & xuất dữ liệu HEMIS',
     summary:
-      'Tính toán tự động tỷ lệ giờ chuẩn theo vai trò tác giả, hỗ trợ thẩm định bằng AI (Prompt 2.3) và xuất tệp CSV UTF-8 BOM cho Sheet NV & Sheet BBKH Bộ GD&ĐT.',
+      'Tính giờ tự động theo công thức QĐ 287 (1/3 ưu tiên + 2/3 chia đều), theo dõi định mức 300 giờ/năm và xuất CSV chỉ gồm các dòng đã thẩm định.',
     targetNav: 'qd287_hemis',
     targetLabel: 'Mở Quy đổi QĐ 287 & HEMIS',
     steps: [
       {
-        stepTitle: 'Bước 1 — Công cụ tính & khai báo sản phẩm KH&CN',
+        stepTitle: 'Bước 1 — Kê khai, chỉnh sửa và theo dõi định mức 300 giờ/năm',
         detail:
-          'Chọn loại sản phẩm theo QĐ 287 (Bài báo WoS/Scopus 600h, HĐGSNN 300h, Tạp chí ĐH Trưng Vương 180h, Đề tài cấp Trường 240h, Sách 450h, Sáng kiến 150h), nhập tổng số tác giả và vai trò. Nếu ≥ 2 tác giả, Tác giả chính/Liên hệ hưởng 1/3 định mức ưu tiên và 2/3 còn lại chia đều cho toàn bộ tác giả.',
+          'Nhấn "Kê khai sản phẩm" để mở bảng trượt nhập thông tin và xem trước giờ quy đổi. Giảng viên có thể chỉnh sửa hoặc xóa các sản phẩm chưa được thẩm định. Bảng tổng hợp chỉ cộng giờ các sản phẩm ở trạng thái Đã thẩm định.',
       },
       {
-        stepTitle: 'Bước 2 — Thẩm định & Xuất CSV chuẩn HEMIS',
+        stepTitle: 'Bước 2 — Thẩm định đạt / Yêu cầu bổ sung minh chứng',
         detail:
-          'Quản lý NCKH xác nhận "Xác nhận đạt" cho các dòng chờ thẩm định. Chuyển tab giữa "Sheet BBKH" và "Sheet NV", sau đó nhấn "Xuất CSV" (gắn BOM UTF-8 để mở bằng Microsoft Excel không lỗi font tiếng Việt).',
+          'Phòng KHCN-ĐMST có thể chọn "Duyệt" hoặc "Bổ sung" (kèm lý do cụ thể). Khi giảng viên chỉnh sửa và lưu lại sản phẩm đang ở trạng thái "Yêu cầu bổ sung", hệ thống tự đưa về hàng đợi "Chờ thẩm định".',
       },
       {
-        stepTitle: 'Bước 3 — Kiểm tra chéo danh mục thô bằng AI (Prompt 2.3)',
+        stepTitle: 'Bước 3 — Lọc theo năm & xuất CSV chuẩn HEMIS + đối soát AI',
         detail:
-          'Nhấn "Nạp dữ liệu hiện tại từ bảng" hoặc dán danh sách công bố thô của giảng viên rồi chạy Prompt 2.3 để AI phát hiện minh chứng còn thiếu và chuẩn hóa bảng quy đổi.',
+          'Chọn Sheet BBKH hoặc Sheet NV và năm cần xuất rồi nhấn "Xuất CSV" (file UTF-8 BOM mở chuẩn trên Excel, chỉ bao gồm bản ghi Đã thẩm định). Sử dụng mục Đối soát AI (Prompt 2.3) ở cuối trang để kiểm tra chéo thiếu sót minh chứng.',
       },
     ],
   },
@@ -224,26 +205,21 @@ const GUIDE_SECTIONS: GuideSection[] = [
     id: 'safety-faq',
     category: 'SAFETY',
     number: '06',
-    title: 'Nguyên tắc An toàn AI, Bảo mật & Xử lý Sự cố',
+    title: 'Nguyên tắc an toàn AI & bảo mật tài khoản',
     summary:
-      'Đảm bảo nguyên tắc AI hỗ trợ — Con người quyết định, tự động che dữ liệu nhạy cảm (PII) trước khi gửi mô hình ngôn ngữ và lưu nhật ký truy vết đầy đủ.',
+      'AI chỉ đóng vai trò trợ lý dự thảo — mọi quyết định chuyên môn đều do con người phê duyệt và lưu lịch sử truy vết.',
     targetNav: 'ai_governance',
-    targetLabel: 'Mở Kiểm soát AI & MCP',
+    targetLabel: 'Mở Đề xuất AI & Nhật ký',
     steps: [
       {
-        stepTitle: '03 Nguyên tắc An toàn AI cốt lõi',
+        stepTitle: '03 nguyên tắc an toàn AI cốt lõi',
         detail:
-          '(1) AI hỗ trợ, con người quyết định — mọi kết quả AI đều là Đề xuất chờ xác nhận; (2) Che PII tự động (CCCD, email, số điện thoại) trước khi gửi nhà cung cấp LLM; (3) Không tự tạo dữ liệu (No Hallucination) — thiếu thông tin bắt buộc báo "Không tìm thấy trong hồ sơ".',
+          '(1) AI hỗ trợ, con người phê duyệt — AI không tự ý chuyển giai đoạn hay sửa giờ chuẩn; (2) Tự động che thông tin nhạy cảm (CCCD, email, số điện thoại) trước khi phân tích; (3) Không tự bịa dữ liệu — thông tin thiếu phải ghi rõ "Không tìm thấy trong hồ sơ".',
       },
       {
-        stepTitle: 'Đổi mật khẩu định kỳ & Bảo vệ tài khoản',
+        stepTitle: 'Đổi mật khẩu định kỳ & thu hồi phiên đăng nhập',
         detail:
-          'Sử dụng nút "Đổi mật khẩu" ở góc dưới thanh điều hướng để thay đổi mật khẩu cá nhân (tối thiểu 10 ký tự). Hệ thống giới hạn tần suất đăng nhập theo IP để chống dò mật khẩu tự động.',
-      },
-      {
-        stepTitle: 'Xử lý khi dịch vụ AI quá tải hoặc tạm gián đoạn',
-        detail:
-          'Khi nhà cung cấp LLM trả về lỗi giới hạn tần suất (429) hoặc timeout, hệ thống tự thử lại theo cấu hình và hiển thị thông báo rõ ràng. Kiểm tra trạng thái AI Engine tại thanh tiêu đề trên cùng hoặc liên hệ Quản trị hệ thống để kiểm tra biến môi trường máy chủ.',
+          'Nhấn "Đổi mật khẩu" ở góc dưới thanh điều hướng để cập nhật mật khẩu cá nhân (tối thiểu 8 ký tự). Khi đổi mật khẩu hoặc quản trị viên khóa/đổi vai trò tài khoản, mọi phiên đăng nhập cũ sẽ bị thu hồi ngay lập tức.',
       },
     ],
   },
@@ -251,7 +227,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
 
 const CATEGORY_TABS: Array<{ id: GuideCategory; label: string }> = [
   { id: 'ALL', label: 'Tất cả chuyên mục' },
-  { id: 'ROLES', label: '04 Vai trò tài khoản' },
+  { id: 'ROLES', label: '04 Vai trò & Phím tắt' },
   { id: 'QD402', label: 'Đề tài QĐ 402' },
   { id: 'JOURNAL', label: 'Tạp chí 12 bước' },
   { id: 'SYNC', label: 'Liên thông 2 chiều' },
@@ -259,10 +235,7 @@ const CATEGORY_TABS: Array<{ id: GuideCategory; label: string }> = [
   { id: 'SAFETY', label: 'An toàn AI & Bảo mật' },
 ];
 
-export function UserGuideView({
-  activeAccount,
-  onNavigate,
-}: UserGuideViewProps) {
+export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<GuideCategory>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [isExportingDocx, setIsExportingDocx] = useState(false);
@@ -278,9 +251,7 @@ export function UserGuideView({
         roleMatrix: ROLE_MATRIX_ROWS,
       });
     } catch (err) {
-      setExportError(
-        err instanceof Error ? err.message : 'Không thể xuất file .docx.',
-      );
+      setExportError(err instanceof Error ? err.message : 'Không thể xuất file .docx.');
     } finally {
       setIsExportingDocx(false);
     }
@@ -294,123 +265,118 @@ export function UserGuideView({
       sec.title.toLowerCase().includes(q) ||
       sec.summary.toLowerCase().includes(q) ||
       sec.steps.some(
-        (s) =>
-          s.stepTitle.toLowerCase().includes(q) ||
-          s.detail.toLowerCase().includes(q),
+        (s) => s.stepTitle.toLowerCase().includes(q) || s.detail.toLowerCase().includes(q),
       );
     return matchCat && matchText;
   });
 
   return (
-    <div className="space-y-6">
-      <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-4">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#1E3A8A]">
-              <HelpCircle className="w-4 h-4" />
-              <span>Tài liệu Hướng dẫn Vận hành Chính thức</span>
-            </div>
-            <h2 className="text-lg font-bold text-slate-900 mt-1">
-              Hướng dẫn Sử dụng — TVU ResearchHub (Quản lý &amp; Công bố Đề tài KH&amp;CN)
-            </h2>
-            <p className="text-xs text-slate-600 mt-1 max-w-3xl leading-relaxed">
-              Tài liệu hướng dẫn quy trình Quản lý Đề tài KH&amp;CN (QĐ 402), Tòa soạn Tạp chí 12 bước, Liên thông dữ liệu 2 chiều, Quy đổi giờ NCKH (QĐ 287), Xuất dữ liệu HEMIS và Phân quyền 04 vai trò tại Trường Đại học Trưng Vương.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
-            <button
-              type="button"
-              onClick={handleExportDocx}
-              disabled={isExportingDocx}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#1E3A8A] bg-white border border-[#1E3A8A]/40 rounded-lg hover:bg-slate-50 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileDown className="w-3.5 h-3.5" />
-              <span>{isExportingDocx ? 'Đang tạo file .docx...' : 'Xuất tài liệu (.docx)'}</span>
-            </button>
-            <div className="relative w-full sm:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Tìm hướng dẫn (VD: TMP-04, DOI, HEMIS, QĐ 287)..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:border-[#1E3A8A] focus:bg-white"
-              />
-            </div>
-          </div>
+    <div className="space-y-8">
+      {/* Header — ONE primary button */}
+      <div className="flex flex-wrap items-end justify-between gap-4" data-enter="">
+        <div className="max-w-3xl">
+          <h1 className="font-editorial text-[30px] sm:text-[34px] text-[var(--ink)]">
+            Hướng dẫn vận hành hệ thống
+          </h1>
+          <p className="text-[15px] text-[var(--muted)] mt-1 leading-relaxed">
+            Quy trình quản lý đề tài KH&amp;CN (QĐ 402), Tòa soạn Tạp chí 12 bước, liên thông dữ
+            liệu 2 chiều, quy đổi giờ NCKH (QĐ 287) và xuất dữ liệu HEMIS tại Trường Đại học Trưng
+            Vương.
+          </p>
         </div>
 
-        {exportError && (
-          <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-xs text-red-800">
-            {exportError}
-          </div>
-        )}
+        <button
+          type="button"
+          onClick={handleExportDocx}
+          disabled={isExportingDocx}
+          className="btn-primary shrink-0"
+        >
+          <FileDown className="w-4 h-4" />
+          <span>{isExportingDocx ? 'Đang tạo tệp .docx...' : 'Xuất tài liệu (.docx)'}</span>
+        </button>
+      </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+      {exportError && <div className="callout-ledger callout-ledger--danger">{exportError}</div>}
+
+      {/* Underline Category Tabs + Search */}
+      <div className="space-y-3">
+        <div className="border-b border-[var(--line)] flex items-center gap-6 overflow-x-auto">
           {CATEGORY_TABS.map((tab) => (
             <button
               key={tab.id}
               type="button"
               onClick={() => setCategoryFilter(tab.id)}
-              className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap shrink-0 ${
-                categoryFilter === tab.id
-                  ? 'bg-[#1E3A8A] text-white'
-                  : 'bg-slate-100 text-slate-600 hover:text-slate-900'
+              className={`tab-underline ${
+                categoryFilter === tab.id ? 'tab-underline--active' : ''
               }`}
             >
               {tab.label}
             </button>
           ))}
         </div>
-      </section>
 
-      <section className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#1E3A8A]" />
-            <h3 className="text-sm font-semibold text-slate-900">
-              Ma trận Phân quyền RBAC 04 Vai trò Nghiệp vụ
-            </h3>
-          </div>
-          <span className="text-xs text-slate-500">
-            Vai trò hiện tại: <strong className="text-slate-900">{activeAccount.roleLabel}</strong>
+        <div className="relative max-w-sm">
+          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Tìm hướng dẫn (TMP-04, gia hạn, DOI, HEMIS)..."
+            className="field-input pl-9"
+          />
+        </div>
+      </div>
+
+      {/* Role Matrix */}
+      <section className="ledger-sheet overflow-hidden">
+        <div className="px-5 py-4 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-editorial text-[21px] text-[var(--ink)]">
+            Ma trận phân quyền 04 vai trò nghiệp vụ
+          </h2>
+          <span className="text-[13px] text-[var(--muted)]">
+            Vai trò hiện tại:{' '}
+            <span className="font-medium text-[var(--ink)]">{activeAccount.roleLabel}</span>
           </span>
         </div>
 
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
-                <th className="py-2.5 px-4">Vai trò nghiệp vụ</th>
-                <th className="py-2.5 px-3">Đề tài QĐ 402</th>
-                <th className="py-2.5 px-3">Tạp chí 12 bước</th>
-                <th className="py-2.5 px-3">QĐ 287 &amp; HEMIS</th>
-                <th className="py-2.5 px-3">Điều hành BGH</th>
-                <th className="py-2.5 px-4 text-right">Trạng thái</th>
+              <tr className="border-b border-[var(--line)] text-[13px] font-medium text-[var(--muted)]">
+                <th className="py-3 px-4 font-medium">Vai trò nghiệp vụ</th>
+                <th className="py-3 px-3 font-medium">Đề tài QĐ 402</th>
+                <th className="py-3 px-3 font-medium">Tạp chí 12 bước</th>
+                <th className="py-3 px-3 font-medium">QĐ 287 &amp; HEMIS</th>
+                <th className="py-3 px-3 font-medium">Điều hành BGH</th>
+                <th className="py-3 px-4 font-medium text-right">Trạng thái</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-[var(--line)] text-[14px]">
               {ROLE_MATRIX_ROWS.map((row) => {
                 const isCurrent = row.roleKey === activeAccount.role;
                 return (
-                  <tr key={row.roleKey} className={isCurrent ? 'bg-[#1E3A8A]/[0.04]' : 'hover:bg-slate-50/60'}>
-                    <td className="py-3 px-4">
-                      <div className="font-semibold text-slate-900">{row.roleLabel}</div>
-                      <div className="text-slate-500">{row.scope}</div>
+                  <tr
+                    key={row.roleKey}
+                    className={
+                      isCurrent ? 'bg-[#1B44B8]/[0.03]' : 'hover:bg-[var(--g-main)]/50'
+                    }
+                  >
+                    <td className="py-3.5 px-4">
+                      <div className="font-medium text-[var(--ink)]">{row.roleLabel}</div>
+                      <div className="text-[13px] text-[var(--muted)]">{row.scope}</div>
                     </td>
-                    <td className="py-3 px-3 text-slate-700">{row.qd402}</td>
-                    <td className="py-3 px-3 text-slate-700">{row.journal}</td>
-                    <td className="py-3 px-3 text-slate-700">{row.qd287}</td>
-                    <td className="py-3 px-3 text-slate-700">{row.exec}</td>
-                    <td className="py-3 px-4 text-right whitespace-nowrap">
+                    <td className="py-3.5 px-3 text-[var(--ink)]">{row.qd402}</td>
+                    <td className="py-3.5 px-3 text-[var(--ink)]">{row.journal}</td>
+                    <td className="py-3.5 px-3 text-[var(--ink)]">{row.qd287}</td>
+                    <td className="py-3.5 px-3 text-[var(--ink)]">{row.exec}</td>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
                       {isCurrent ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-[var(--action)]">
+                          <span className="status-dot status-dot--action" aria-hidden="true" />
                           Phiên hiện tại
                         </span>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-[var(--muted)]">—</span>
                       )}
                     </td>
                   </tr>
@@ -421,68 +387,58 @@ export function UserGuideView({
         </div>
       </section>
 
+      {/* Quick-Jump Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           {
             nav: 'qd402' as const,
-            icon: FolderKanban,
             title: 'Phân hệ 1 · QĐ 402',
-            desc: 'Quản lý đề tài 07 giai đoạn, checklist & rà soát AI Prompt 2.1.',
+            desc: 'Quản lý đề tài 07 giai đoạn, gia hạn, checklist và AI Prompt 2.1.',
             allowed: activeAccount.allowedNavs.includes('qd402'),
           },
           {
             nav: 'journal' as const,
-            icon: BookOpen,
             title: 'Phân hệ 2 · Tạp chí',
-            desc: 'Quy trình 12 bước, kiểm tra COI & sơ loại AI Prompt 2.2.',
+            desc: 'Quy trình 12 bước, kiểm tra COI, vòng phản biện R1/R2 và AI Prompt 2.2.',
             allowed: activeAccount.allowedNavs.includes('journal'),
           },
           {
             nav: 'qd287_hemis' as const,
-            icon: Scale,
             title: 'QĐ 287 & HEMIS',
-            desc: 'Quy đổi giờ chuẩn nhiều tác giả & xuất CSV Sheet NV/BBKH.',
+            desc: 'Quy đổi giờ chuẩn định mức 300h/năm và xuất CSV Sheet NV/BBKH.',
             allowed: activeAccount.allowedNavs.includes('qd287_hemis'),
           },
           {
             nav: 'dashboard' as const,
-            icon: LayoutDashboard,
             title: 'Điều hành BGH',
-            desc: 'Theo dõi rủi ro quá hạn & tổng hợp điều hành Prompt 2.4.',
+            desc: 'Theo dõi rủi ro quá hạn, duyệt gia hạn và tổng hợp AI Prompt 2.4.',
             allowed: activeAccount.allowedNavs.includes('dashboard'),
           },
-        ].map((card) => {
-          const Icon = card.icon;
-          return (
-            <button
-              key={card.nav}
-              type="button"
-              disabled={!card.allowed}
-              onClick={() => card.allowed && onNavigate(card.nav)}
-              className={`text-left p-4 bg-white border border-slate-200 rounded-xl transition-colors ${
-                card.allowed
-                  ? 'hover:border-[#1E3A8A]/50 hover:bg-slate-50/60'
-                  : 'opacity-50 cursor-not-allowed'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <Icon className="w-4 h-4 text-[#1E3A8A]" />
-                {card.allowed ? (
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                ) : (
-                  <span className="text-[11px] text-slate-400">Ngoài phạm vi quyền</span>
-                )}
-              </div>
-              <div className="text-sm font-semibold text-slate-900 mt-2.5">{card.title}</div>
-              <p className="text-xs text-slate-600 mt-1 leading-relaxed">{card.desc}</p>
-            </button>
-          );
-        })}
+        ].map((card) => (
+          <button
+            key={card.nav}
+            type="button"
+            disabled={!card.allowed}
+            onClick={() => card.allowed && onNavigate(card.nav)}
+            className={`text-left p-5 ledger-sheet flex flex-col justify-between gap-4 ${
+              card.allowed ? 'card-lift cursor-pointer' : 'opacity-45 cursor-not-allowed'
+            }`}
+          >
+            <div>
+              <div className="font-editorial text-[20px] text-[var(--ink)]">{card.title}</div>
+              <p className="text-[15px] text-[var(--ink)] mt-2 leading-relaxed">{card.desc}</p>
+            </div>
+            <div className="text-[13px] font-medium text-[var(--action)]">
+              {card.allowed ? 'Mở phân hệ →' : 'Ngoài phạm vi vai trò'}
+            </div>
+          </button>
+        ))}
       </div>
 
-      <div className="space-y-4">
+      {/* Guide Articles */}
+      <div className="space-y-5">
         {filteredSections.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl p-8 text-center text-sm text-slate-500">
+          <div className="ledger-sheet p-8 text-center text-[15px] text-[var(--muted)]">
             Không tìm thấy mục hướng dẫn khớp với từ khóa &ldquo;{searchQuery}&rdquo;.
           </div>
         ) : (
@@ -491,19 +447,16 @@ export function UserGuideView({
               ? activeAccount.allowedNavs.includes(sec.targetNav)
               : false;
             return (
-              <article
-                key={sec.id}
-                className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-              >
-                <div className="px-5 py-4 border-b border-slate-200 bg-slate-50/50 flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#1E3A8A] bg-[#1E3A8A]/10 px-2 py-0.5 rounded">
+              <article key={sec.id} className="ledger-sheet overflow-hidden">
+                <div className="px-6 py-5 border-b border-[var(--line)] bg-[#F4F3EF]/55 flex flex-wrap items-start justify-between gap-4">
+                  <div className="max-w-3xl">
+                    <div className="flex items-baseline gap-3">
+                      <span className="font-mono text-[13px] text-[var(--muted)]">
                         {sec.number}
                       </span>
-                      <h3 className="text-sm font-bold text-slate-900">{sec.title}</h3>
+                      <h3 className="font-editorial text-[22px] text-[var(--ink)]">{sec.title}</h3>
                     </div>
-                    <p className="text-xs text-slate-600 mt-1.5 leading-relaxed max-w-3xl">
+                    <p className="text-[15px] text-[var(--muted)] mt-1.5 leading-relaxed">
                       {sec.summary}
                     </p>
                   </div>
@@ -512,40 +465,40 @@ export function UserGuideView({
                     <button
                       type="button"
                       onClick={() => onNavigate(sec.targetNav!)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#1E3A8A] bg-white border border-[#1E3A8A]/30 rounded-lg hover:bg-slate-50 shrink-0"
+                      className="btn-secondary btn-sm shrink-0"
                     >
-                      <span>{sec.targetLabel}</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
+                      <span>{sec.targetLabel} →</span>
                     </button>
                   )}
                 </div>
 
-                <div className="p-5 space-y-3.5">
+                <div className="p-6 space-y-4">
                   {sec.steps.map((step, idx) => (
                     <div
                       key={step.stepTitle}
-                      className="flex items-start gap-3 pb-3.5 last:pb-0 border-b last:border-b-0 border-slate-100"
+                      className="flex items-start gap-4 pb-4 last:pb-0 border-b last:border-b-0 border-[var(--line)]"
                     >
-                      <span className="w-5 h-5 rounded-full bg-slate-100 text-slate-700 font-mono text-[11px] font-semibold flex items-center justify-center shrink-0 mt-0.5">
-                        {idx + 1}
+                      <span className="font-mono text-[13px] text-[var(--muted)] pt-0.5 shrink-0">
+                        0{idx + 1}
                       </span>
-                      <div className="space-y-1 min-w-0">
-                        <div className="text-xs font-semibold text-slate-900">
+                      <div className="space-y-1 min-w-0 max-w-3xl">
+                        <div className="text-[15px] font-medium text-[var(--ink)]">
                           {step.stepTitle}
                         </div>
-                        <p className="text-xs text-slate-600 leading-relaxed">{step.detail}</p>
+                        <p className="text-[16px] text-[var(--ink)] leading-[1.65]">
+                          {step.detail}
+                        </p>
                       </div>
                     </div>
                   ))}
 
                   {sec.notes && sec.notes.length > 0 && (
-                    <div className="mt-3 p-3.5 bg-slate-50 border border-slate-200 rounded-lg space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1E3A8A]">
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        <span>Lưu ý nghiệp vụ</span>
+                    <div className="callout-ledger mt-3 space-y-1.5">
+                      <div className="text-[13px] font-medium text-[var(--ink)]">
+                        Lưu ý nghiệp vụ
                       </div>
                       {sec.notes.map((n) => (
-                        <p key={n} className="text-xs text-slate-600 leading-relaxed">
+                        <p key={n} className="text-[15px] text-[var(--ink)] leading-relaxed">
                           {n}
                         </p>
                       ))}

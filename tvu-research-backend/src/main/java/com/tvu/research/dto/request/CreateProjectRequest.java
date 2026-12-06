@@ -35,5 +35,6 @@ public class CreateProjectRequest {
     private List<String> expectedOutputs;
     private String abstractText;
     private List<String> keywords;
+    @Size(max = 120000, message = "Nội dung thuyết minh tối đa 120000 ký tự.")
     private String rawDossierText;
 }

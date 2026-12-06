@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent } from 'react';
-import { Download, Paperclip, Trash2, Upload } from 'lucide-react';
+import { Download, Trash2, Upload } from 'lucide-react';
 import { apiClient } from '../services/apiClient';
 import type { AttachmentEntityType, AttachmentRecord } from '../types/academic';
 
@@ -22,7 +22,7 @@ export function AttachmentListPanel({
   entityId,
   canUpload,
   canDelete,
-  title = 'Tệp minh chứng gốc (PDF / DOCX / Ảnh ký dấu đỏ · Lưu trữ máy chủ)',
+  title = 'Tệp minh chứng gốc (PDF, DOCX, ảnh ký duyệt)',
 }: AttachmentListPanelProps) {
   const [items, setItems] = useState<AttachmentRecord[]>([]);
   const [loading, setLoading] = useState(false);
@@ -91,15 +91,16 @@ export function AttachmentListPanel({
   };
 
   return (
-    <div className="pt-3 border-t border-slate-100 space-y-2.5">
+    <div className="pt-5 border-t border-[var(--line)] space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-          <Paperclip className="w-3.5 h-3.5 text-[#1E3A8A]" />
-          <span>{title}</span>
-          <span className="text-[11px] font-mono text-slate-500">({items.length})</span>
+        <div className="inline-flex items-baseline gap-2">
+          <h4 className="text-[15px] font-medium text-[var(--ink)]">{title}</h4>
+          <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
+            ({items.length})
+          </span>
         </div>
         {canUpload && (
-          <label className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-[#1E3A8A] bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 cursor-pointer">
+          <label className="btn-secondary btn-sm">
             <Upload className="w-3.5 h-3.5" />
             <span>{uploading ? 'Đang tải lên...' : 'Đính kèm tệp gốc'}</span>
             <input
@@ -113,34 +114,33 @@ export function AttachmentListPanel({
         )}
       </div>
 
-      {error && (
-        <div className="px-3 py-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg">
-          {error}
-        </div>
-      )}
+      {error && <div className="callout-ledger callout-ledger--danger">{error}</div>}
 
       {loading ? (
-        <div className="text-xs text-slate-500">Đang tải danh sách tệp đính kèm...</div>
+        <div className="text-[14px] text-[var(--muted)]">Đang tải danh sách tệp đính kèm...</div>
       ) : items.length === 0 ? (
-        <div className="text-xs text-slate-500 bg-slate-50 border border-dashed border-slate-200 rounded-lg px-3 py-2">
-          Chưa có tệp minh chứng gốc nào được lưu trữ (hỗ trợ .pdf, .docx, .doc, .png, .jpg, .txt ≤ 10 MB).
+        <div className="text-[14px] text-[var(--muted)] border-y border-[var(--line)] py-3">
+          Chưa có tệp minh chứng gốc (hỗ trợ .pdf, .docx, .doc, .png, .jpg, .txt tối đa 10 MB).
         </div>
       ) : (
-        <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden bg-white">
+        <div className="border-y border-[var(--line)] divide-y divide-[var(--line)]">
           {items.map((att) => (
-            <div key={att.id} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+            <div
+              key={att.id}
+              className="flex items-center justify-between gap-3 py-3 text-[14px]"
+            >
               <div className="min-w-0">
-                <div className="font-medium text-slate-900 truncate">{att.originalFilename}</div>
-                <div className="text-[11px] text-slate-500 font-mono">
-                  {formatBytes(att.sizeBytes)} · {att.storageProvider} · tải bởi {att.uploadedBy}
+                <div className="font-medium text-[var(--ink)] truncate">{att.originalFilename}</div>
+                <div className="text-[13px] text-[var(--muted)] font-mono">
+                  {formatBytes(att.sizeBytes)} · tải bởi {att.uploadedBy}
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
                   disabled={busyId === att.id}
                   onClick={() => void handleDownload(att)}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-md hover:bg-slate-100 disabled:opacity-50"
+                  className="btn-secondary btn-sm"
                   title="Tải về bản gốc"
                 >
                   <Download className="w-3.5 h-3.5" />
@@ -151,8 +151,9 @@ export function AttachmentListPanel({
                     type="button"
                     disabled={busyId === att.id}
                     onClick={() => void handleDelete(att)}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 disabled:opacity-50"
+                    className="btn-secondary btn-sm text-[var(--muted)] hover:text-[#9E2A2B]"
                     title="Xóa tệp đính kèm"
+                    aria-label={`Xóa tệp ${att.originalFilename}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
