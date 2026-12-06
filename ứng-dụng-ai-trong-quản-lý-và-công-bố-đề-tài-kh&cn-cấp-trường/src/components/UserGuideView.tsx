@@ -8,11 +8,11 @@ interface UserGuideViewProps {
   onNavigate: (section: ActiveNavSection) => void;
 }
 
-type GuideCategory = 'ALL' | 'ROLES' | 'QD402' | 'JOURNAL' | 'SYNC' | 'QD287' | 'SAFETY';
+type GuideCategory = 'ALL' | 'MATRIX' | 'ROLES' | 'QD402' | 'JOURNAL' | 'SYNC' | 'QD287' | 'SAFETY';
 
 interface GuideSection {
   id: string;
-  category: Exclude<GuideCategory, 'ALL'>;
+  category: Exclude<GuideCategory, 'ALL' | 'MATRIX'>;
   number: string;
   title: string;
   summary: string;
@@ -303,6 +303,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
 
 const CATEGORY_TABS: Array<{ id: GuideCategory; label: string }> = [
   { id: 'ALL', label: 'Tất cả chuyên mục' },
+  { id: 'MATRIX', label: 'Ma trận phân quyền' },
   { id: 'ROLES', label: 'Vai trò & phím tắt' },
   { id: 'QD402', label: 'Đề tài KH&CN' },
   { id: 'JOURNAL', label: 'Xuất bản Tạp chí' },
@@ -395,18 +396,23 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
           ))}
         </div>
 
-        <div className="relative max-w-sm">
-          <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Tìm hướng dẫn (TMP-04, gia hạn, DOI, HEMIS)..."
-            className="field-input pl-9"
-          />
-        </div>
+        {categoryFilter !== 'MATRIX' && (
+          <div className="relative max-w-sm">
+            <Search className="w-4 h-4 text-[var(--muted)] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Tìm hướng dẫn (TMP-04, gia hạn, DOI, HEMIS)..."
+              className="field-input pl-9"
+            />
+          </div>
+        )}
       </div>
 
+      {/* key remounts content so the entrance fade replays on every tab switch */}
+      <div key={categoryFilter} data-enter="" className="space-y-8">
+      {categoryFilter === 'ALL' && (
       <section className="space-y-3">
         <h2 className="font-editorial text-[21px] text-[var(--ink)]">
           Tổng quan 4 phân hệ &amp; điều hành trọng tâm
@@ -436,7 +442,9 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
           })}
         </div>
       </section>
+      )}
 
+      {categoryFilter === 'MATRIX' && (
       <section className="ledger-sheet overflow-hidden">
         <div className="px-5 py-4 border-b border-[var(--line)] bg-[var(--g-main)]/55 flex flex-wrap items-baseline justify-between gap-2">
           <h2 className="font-editorial text-[21px] text-[var(--ink)]">
@@ -467,7 +475,9 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
                   <tr
                     key={row.roleKey}
                     className={
-                      isCurrent ? 'bg-[var(--brand-500)]/[0.03]' : 'hover:bg-[var(--g-main)]/50'
+                      isCurrent
+                        ? 'bg-[var(--brand-50)] shadow-[inset_3px_0_0_var(--brand-500)]'
+                        : 'hover:bg-[var(--g-main)]/50'
                     }
                   >
                     <td className="py-3.5 px-4">
@@ -497,7 +507,9 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
           </table>
         </div>
       </section>
+      )}
 
+      {categoryFilter !== 'MATRIX' && (
       <div className="space-y-5">
         {filteredSections.length === 0 ? (
           <div className="ledger-sheet p-8 text-center text-[15px] text-[var(--muted)]">
@@ -577,6 +589,8 @@ export function UserGuideView({ activeAccount, onNavigate }: UserGuideViewProps)
             );
           })
         )}
+      </div>
+      )}
       </div>
     </div>
   );
