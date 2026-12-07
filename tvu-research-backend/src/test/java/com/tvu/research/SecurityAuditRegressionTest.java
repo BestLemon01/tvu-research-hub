@@ -499,4 +499,29 @@ class SecurityAuditRegressionTest {
                         .content(mcpBody))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    @DisplayName("Single Active Session: second login on same account immediately revokes first device JWT and SSE while other users stay active")
+    void testSingleActiveSessionKicksPreviousDevice() throws Exception {
+        String device1Token = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String otherUserToken = loginAs("son.nq", DataInitializer.DEFAULT_DEMO_PASSWORD);
+
+        // Both concurrent users work simultaneously
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + device1Token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + otherUserToken))
+                .andExpect(status().isOk());
+
+        // Second device logs in with the SAME account
+        String device2Token = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+
+        // Device 2 works; Device 1 is immediately rejected with 401; other user unaffected
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + device2Token))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + device1Token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("thiết bị khác")));
+        mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + otherUserToken))
+                .andExpect(status().isOk());
+    }
 }

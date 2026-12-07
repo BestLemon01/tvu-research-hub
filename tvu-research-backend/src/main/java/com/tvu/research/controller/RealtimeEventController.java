@@ -26,6 +26,6 @@ public class RealtimeEventController {
     @GetMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter stream() {
         var current = SecurityUtils.currentUser();
-        return realtimeEventService.subscribe(current.getUsername(), current.getRole());
+        return realtimeEventService.subscribe(current.getUsername(), current.getRole(), current.getTokenVersion());
     }
 }

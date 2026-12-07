@@ -30,16 +30,25 @@ export function buildApiUrl(path: string): string {
   return API_BASE_URL ? `${API_BASE_URL}${path}` : path;
 }
 
-let unauthorizedHandler: (() => void) | null = null;
+let unauthorizedHandler: ((reason?: string) => void) | null = null;
 
-export function setUnauthorizedHandler(handler: () => void) {
+export function setUnauthorizedHandler(handler: (reason?: string) => void) {
   unauthorizedHandler = handler;
 }
 
-export function handleUnauthorizedResponse(status: number, path?: string): boolean {
+export function triggerSessionRevoked(reason?: string) {
+  setStoredToken(null);
+  unauthorizedHandler?.(reason);
+}
+
+export function handleUnauthorizedResponse(
+  status: number,
+  path?: string,
+  reason?: string,
+): boolean {
   if (status === 401 && path !== '/api/v1/auth/login') {
     setStoredToken(null);
-    unauthorizedHandler?.();
+    unauthorizedHandler?.(reason);
     return true;
   }
   return false;
@@ -81,7 +90,7 @@ async function apiRequest<T>(
   const res = await fetch(buildApiUrl(path), { ...options, headers });
   const json = (await res.json().catch(() => null)) as ApiEnvelope<T> | null;
 
-  handleUnauthorizedResponse(res.status, path);
+  handleUnauthorizedResponse(res.status, path, json?.message);
 
   if (!res.ok) {
     throw new Error(json?.message || `Yêu cầu thất bại (HTTP ${res.status}).`);
@@ -935,11 +944,11 @@ export const apiClient = {
         params,
       }),
     });
-    handleUnauthorizedResponse(res.status, path);
     const json = (await res.json().catch(() => null)) as McpRpcResponse | null;
+    const errMsg = (json as unknown as { message?: string } | null)?.message;
+    handleUnauthorizedResponse(res.status, path, errMsg);
     if (!res.ok || !json) {
-      const msg = (json as unknown as { message?: string } | null)?.message;
-      throw new Error(msg || `MCP call failed (HTTP ${res.status}).`);
+      throw new Error(errMsg || `MCP call failed (HTTP ${res.status}).`);
     }
     return json;
   },
@@ -951,6 +960,7 @@ export interface RealtimeChangeEvent {
   recordCode?: string;
   actor?: string;
   summary?: string;
+  reason?: string;
   timestamp?: string;
 }
 
@@ -978,7 +988,9 @@ export function subscribeRealtimeEvents(
         },
         signal: controller.signal,
       });
-      if (handleUnauthorizedResponse(res.status, path)) {
+      if (res.status === 401) {
+        const errJson = (await res.json().catch(() => null)) as { message?: string } | null;
+        handleUnauthorizedResponse(res.status, path, errJson?.message);
         unauthorized = true;
         return;
       }
@@ -1006,6 +1018,14 @@ export function subscribeRealtimeEvents(
           if (dataLines.length === 0) continue;
           try {
             const parsed = JSON.parse(dataLines.join('\n')) as RealtimeChangeEvent;
+            if (parsed.type === 'SESSION_REVOKED') {
+              unauthorized = true;
+              triggerSessionRevoked(
+                parsed.reason ||
+                  'Tài khoản vừa được đăng nhập từ thiết bị khác. Phiên hiện tại đã tự động đăng xuất.',
+              );
+              return;
+            }
             if (parsed.type === 'DATA_CHANGED') {
               onEvent(parsed);
             }

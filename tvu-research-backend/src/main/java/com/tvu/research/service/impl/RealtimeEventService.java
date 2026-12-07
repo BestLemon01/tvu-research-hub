@@ -25,11 +25,11 @@ public class RealtimeEventService {
 
     private final List<Subscriber> subscribers = new CopyOnWriteArrayList<>();
 
-    public SseEmitter subscribe(String username, UserRole role) {
+    public SseEmitter subscribe(String username, UserRole role, int tokenVersion) {
         enforceConnectionCaps(username);
 
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
-        Subscriber subscriber = new Subscriber(emitter, username, role);
+        Subscriber subscriber = new Subscriber(emitter, username, role, tokenVersion);
         subscribers.add(subscriber);
 
         Runnable remove = () -> subscribers.remove(subscriber);
@@ -53,6 +53,18 @@ public class RealtimeEventService {
 
     public void publishAfterCommit(String module, String recordCode, String actorUsername, String summary) {
         Runnable task = () -> broadcast(module, recordCode, actorUsername, summary);
+        runAfterCommit(task);
+    }
+
+    /**
+     * Immediately notify and disconnect all older SSE sessions for a user whose tokenVersion is below the new version.
+     */
+    public void revokeUserSessionsAfterCommit(String username, int minValidTokenVersion, String reason) {
+        Runnable task = () -> revokeUserSessionsNow(username, minValidTokenVersion, reason);
+        runAfterCommit(task);
+    }
+
+    private void runAfterCommit(Runnable task) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
@@ -62,6 +74,31 @@ public class RealtimeEventService {
             });
         } else {
             task.run();
+        }
+    }
+
+    public long activeSubscriberCount(String username) {
+        return subscribers.stream()
+                .filter(s -> s.username.equalsIgnoreCase(username))
+                .count();
+    }
+
+    private void revokeUserSessionsNow(String username, int minValidTokenVersion, String reason) {
+        if (subscribers.isEmpty() || username == null) {
+            return;
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("type", "SESSION_REVOKED");
+        payload.put("reason", reason);
+        payload.put("timestamp", Instant.now().toString());
+
+        for (Subscriber subscriber : subscribers) {
+            if (subscriber.username.equalsIgnoreCase(username)
+                    && subscriber.tokenVersion < minValidTokenVersion) {
+                subscriber.sendEvent("session_revoked", payload);
+                subscribers.remove(subscriber);
+                safeComplete(subscriber.emitter);
+            }
         }
     }
 
@@ -132,11 +169,13 @@ public class RealtimeEventService {
         private final SseEmitter emitter;
         private final String username;
         private final UserRole role;
+        private final int tokenVersion;
 
-        private Subscriber(SseEmitter emitter, String username, UserRole role) {
+        private Subscriber(SseEmitter emitter, String username, UserRole role, int tokenVersion) {
             this.emitter = emitter;
             this.username = username;
             this.role = role;
+            this.tokenVersion = tokenVersion;
         }
 
         private synchronized boolean sendEvent(String eventName, Object data) {

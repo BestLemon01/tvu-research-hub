@@ -31,6 +31,7 @@ public class AdminUserServiceImpl implements IAdminUserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final IAuditService auditService;
+    private final RealtimeEventService realtimeEventService;
 
     @Override
     @Transactional(readOnly = true)
@@ -141,6 +142,15 @@ public class AdminUserServiceImpl implements IAdminUserService {
         }
 
         UserEntity saved = userRepository.save(user);
+        if (revokeSessions) {
+            realtimeEventService.revokeUserSessionsAfterCommit(
+                    saved.getUsername(),
+                    saved.getTokenVersion(),
+                    saved.isActive()
+                            ? "Vai trò phân quyền tài khoản vừa được Quản trị hệ thống cập nhật. Vui lòng đăng nhập lại."
+                            : "Tài khoản đã bị Quản trị hệ thống khóa. Phiên làm việc đã kết thúc."
+            );
+        }
         auditService.record(
                 "Quản trị hệ thống",
                 saved.getUsername(),
@@ -162,6 +172,11 @@ public class AdminUserServiceImpl implements IAdminUserService {
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1);
         UserEntity saved = userRepository.save(user);
+        realtimeEventService.revokeUserSessionsAfterCommit(
+                saved.getUsername(),
+                saved.getTokenVersion(),
+                "Quản trị hệ thống vừa cấp lại mật khẩu tài khoản. Vui lòng đăng nhập lại."
+        );
 
         auditService.record(
                 "Quản trị hệ thống",

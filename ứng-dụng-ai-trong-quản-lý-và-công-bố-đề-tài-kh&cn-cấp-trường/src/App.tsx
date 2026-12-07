@@ -136,6 +136,7 @@ export default function App() {
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [selectedManuscriptId, setSelectedManuscriptId] = useState<string>('');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [pwModalOpen, setPwModalOpen] = useState(false);
   const [currentPw, setCurrentPw] = useState('');
@@ -148,6 +149,7 @@ export default function App() {
   const debounceTimerRef = useRef<number | null>(null);
   const lastRefreshAtRef = useRef(0);
   const realtimeConnectedRef = useRef(false);
+  const suppressSessionKickRef = useRef(false);
 
   const clearSessionState = useCallback(() => {
     refreshSeqRef.current += 1;
@@ -268,8 +270,12 @@ export default function App() {
   }, [activeAccount]);
 
   useEffect(() => {
-    setUnauthorizedHandler(() => {
+    setUnauthorizedHandler((reason) => {
+      if (suppressSessionKickRef.current) return;
       clearSessionState();
+      if (reason) {
+        setAuthNotice(reason);
+      }
     });
 
     const init = async () => {
@@ -324,6 +330,7 @@ export default function App() {
   }, [activeAccount, scheduleRefresh, showToast]);
 
   const handleAuthenticated = async (user: SimulatedAccount) => {
+    setAuthNotice(null);
     clearSessionState();
     try {
       await refreshData(user);
@@ -338,6 +345,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    setAuthNotice(null);
     setStoredToken(null);
     clearSessionState();
   };
@@ -354,6 +362,7 @@ export default function App() {
       return;
     }
     setPwSaving(true);
+    suppressSessionKickRef.current = true;
     try {
       await apiClient.changePassword(currentPw, newPw);
       const uname = activeAccount?.username;
@@ -376,6 +385,7 @@ export default function App() {
     } catch (err) {
       setPwError(err instanceof Error ? err.message : 'Đổi mật khẩu thất bại.');
     } finally {
+      suppressSessionKickRef.current = false;
       setPwSaving(false);
     }
   };
@@ -746,6 +756,7 @@ export default function App() {
   if (!activeAccount) {
     return (
       <LoginView
+        sessionNotice={authNotice}
         onAuthenticated={(user) => void handleAuthenticated(user)}
         onEnterSandbox={enterSandbox}
       />

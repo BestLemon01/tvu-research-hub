@@ -42,7 +42,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         .filter(u -> u.isActive() && !u.isDeleted())
                         .ifPresent(user -> {
                             if (tokenVersion == null || tokenVersion != user.getTokenVersion()) {
-                                request.setAttribute(ATTR_JWT_ERROR, "Phiên đăng nhập đã hết hiệu lực do mật khẩu vừa thay đổi. Vui lòng đăng nhập lại.");
+                                request.setAttribute(ATTR_JWT_ERROR, "Phiên đăng nhập đã hết hiệu lực do tài khoản vừa đăng nhập ở thiết bị khác hoặc thông tin bảo mật thay đổi. Vui lòng đăng nhập lại.");
                                 return;
                             }
                             UserPrincipal principal = new UserPrincipal(user);

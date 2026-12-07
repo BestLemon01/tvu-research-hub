@@ -33,23 +33,34 @@ public class AuthServiceImpl implements IAuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenProvider jwtTokenProvider;
+    private final RealtimeEventService realtimeEventService;
 
     @Override
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         Authentication auth = authenticationManager.authenticate(
                 new UsernamePasswordAuthenticationToken(request.getUsername().trim(), request.getPassword())
         );
         UserPrincipal principal = (UserPrincipal) auth.getPrincipal();
-        UserEntity user = userRepository.findById(principal.getId())
+        UserEntity user = userRepository.findByIdForUpdate(principal.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy hồ sơ người dùng."));
-        String token = jwtTokenProvider.generateToken(principal);
-        log.info("User '{}' logged in with role {}", user.getUsername(), user.getRole());
+        // Single active session: rotate tokenVersion on every fresh login and immediately kick prior devices.
+        user.setTokenVersion(user.getTokenVersion() + 1);
+        UserEntity saved = userRepository.save(user);
+        UserPrincipal freshPrincipal = new UserPrincipal(saved);
+        String token = jwtTokenProvider.generateToken(freshPrincipal);
+        realtimeEventService.revokeUserSessionsAfterCommit(
+                saved.getUsername(),
+                saved.getTokenVersion(),
+                "Tài khoản vừa được đăng nhập trên một thiết bị hoặc trình duyệt khác. Phiên hiện tại đã tự động đăng xuất."
+        );
+        log.info("User '{}' logged in with role {} (session tv={})", saved.getUsername(), saved.getRole(), saved.getTokenVersion());
 
         return AuthResponse.builder()
                 .token(token)
                 .tokenType("Bearer")
                 .expiresInMs(jwtTokenProvider.getJwtExpirationMs())
-                .user(UserProfileResponse.from(user))
+                .user(UserProfileResponse.from(saved))
                 .build();
     }
 
@@ -110,8 +121,13 @@ public class AuthServiceImpl implements IAuthService {
         }
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
         user.setTokenVersion(user.getTokenVersion() + 1);
-        userRepository.save(user);
-        log.info("User '{}' updated password successfully", user.getUsername());
+        UserEntity saved = userRepository.save(user);
+        realtimeEventService.revokeUserSessionsAfterCommit(
+                saved.getUsername(),
+                saved.getTokenVersion(),
+                "Mật khẩu tài khoản vừa được thay đổi. Vui lòng đăng nhập lại."
+        );
+        log.info("User '{}' updated password successfully", saved.getUsername());
     }
 
     @Override

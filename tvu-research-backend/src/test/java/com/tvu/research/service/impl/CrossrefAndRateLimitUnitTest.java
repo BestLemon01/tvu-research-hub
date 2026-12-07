@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tvu.research.config.AiProperties;
 import com.tvu.research.entity.enums.HemisSheet;
 import com.tvu.research.entity.enums.Qd287Category;
+import com.tvu.research.entity.enums.UserRole;
 import com.tvu.research.security.AiRateLimitFilter;
 import com.tvu.research.service.ICrossrefService;
 import com.tvu.research.util.CsvExportUtil;
@@ -147,5 +148,22 @@ class CrossrefAndRateLimitUnitTest {
         assertFalse(csv.contains("Cấp Trường (QĐ 402)"));
         assertTrue(csv.contains("' =HYPERLINK"));
         assertTrue(csv.contains("'\n=CMD()"));
+    }
+
+    @Test
+    @DisplayName("Should disconnect only older SSE tokenVersion subscribers for the same user on session revocation")
+    void testRealtimeEventServiceRevokesOlderSessionsOnly() {
+        RealtimeEventService sse = new RealtimeEventService();
+        sse.subscribe("nghi.nt", UserRole.PI, 1);
+        sse.subscribe("nghi.nt", UserRole.PI, 2);
+        sse.subscribe("son.nq", UserRole.RESEARCH_MANAGER, 1);
+
+        assertEquals(2, sse.activeSubscriberCount("nghi.nt"));
+        assertEquals(1, sse.activeSubscriberCount("son.nq"));
+
+        sse.revokeUserSessionsAfterCommit("nghi.nt", 2, "Tài khoản vừa đăng nhập từ thiết bị khác.");
+
+        assertEquals(1, sse.activeSubscriberCount("nghi.nt"), "Older session tv=1 must be kicked while tv=2 stays active");
+        assertEquals(1, sse.activeSubscriberCount("son.nq"), "Other concurrent users must stay connected");
     }
 }

@@ -3,6 +3,7 @@ import { apiClient } from '../services/apiClient';
 import type { HealthStatus, SimulatedAccount } from '../types/academic';
 
 interface LoginViewProps {
+  sessionNotice?: string | null;
   onAuthenticated: (user: SimulatedAccount) => void;
   onEnterSandbox?: () => void;
 }
@@ -22,7 +23,7 @@ function ArrowGlyph() {
   );
 }
 
-export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
+export function LoginView({ sessionNotice, onAuthenticated, onEnterSandbox }: LoginViewProps) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -194,6 +195,12 @@ export function LoginView({ onAuthenticated, onEnterSandbox }: LoginViewProps) {
                   Đăng ký giảng viên
                 </button>
               </div>
+
+              {sessionNotice && !error && (
+                <div role="alert" className="mt-4 callout-ledger callout-ledger--danger">
+                  {sessionNotice}
+                </div>
+              )}
 
               {successMsg && (
                 <div role="status" className="mt-4 callout-ledger callout-ledger--action">

@@ -50,8 +50,8 @@ export async function runAIAnalysis(
     }),
   });
 
-  handleUnauthorizedResponse(res.status, path);
   const payload = await res.json().catch(() => ({}));
+  handleUnauthorizedResponse(res.status, path, payload?.message);
   if (!res.ok) {
     throw new Error(payload.message || payload.error || `Yêu cầu AI thất bại (HTTP ${res.status}).`);
   }
@@ -83,10 +83,10 @@ export async function getLatestAIAnalysis(
     },
   });
 
-  handleUnauthorizedResponse(res.status, path);
+  const payload = await res.json().catch(() => ({}));
+  handleUnauthorizedResponse(res.status, path, payload?.message);
   if (!res.ok) {
     return null;
   }
-  const payload = await res.json().catch(() => ({}));
   return (payload.data as AIAnalyzeResponse | null) ?? null;
 }
