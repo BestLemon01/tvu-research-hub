@@ -234,7 +234,7 @@ public class DataInitializer implements CommandLineRunner {
                         .activeReviews(1)
                         .build(),
                 ReviewerEntity.builder()
-                        .name("PGS.TS. Lê Hùng Sơn")
+                        .name("PGS.TS. Lê Hùng Sang")
                         .academicTitle("Phó Giáo sư, Tiến sĩ")
                         .affiliation("Trường Đại học Trưng Vương")
                         .internalTvu(true)
@@ -284,7 +284,7 @@ public class DataInitializer implements CommandLineRunner {
                         .activeReviews(1)
                         .build(),
                 ReviewerEntity.builder()
-                        .name("TS. Nguyễn Khắc Thiện")
+                        .name("TS. Nguyễn Thiện Nhân")
                         .academicTitle("Tiến sĩ")
                         .affiliation("Trường Đại học Trưng Vương")
                         .internalTvu(true)
@@ -422,8 +422,8 @@ public class DataInitializer implements CommandLineRunner {
                 .code("MS-2025-022")
                 .titleVi("Mô hình tổ chức và đánh giá hiệu quả nhóm nghiên cứu mạnh tại trường đại học định hướng ứng dụng")
                 .titleEn("Organization and Performance Evaluation Model of Strong Research Groups in Application-Oriented Universities")
-                .authors("PGS.TS. Lê Hùng Sơn, TS. Nguyễn Khắc Thiện")
-                .correspondingAuthor("PGS.TS. Lê Hùng Sơn")
+                .authors("PGS.TS. Lê Hùng Sang, TS. Nguyễn Thiện Nhân")
+                .correspondingAuthor("PGS.TS. Lê Hùng Sang")
                 .ownerUsername("son.nq")
                 .affiliation("Trường Đại học Trưng Vương")
                 .field("Quản trị đại học & Chính sách KH&CN")
@@ -464,8 +464,8 @@ public class DataInitializer implements CommandLineRunner {
                 .code("MS-2026-024")
                 .titleVi("Khung đánh giá sản phẩm ứng dụng trí tuệ nhân tạo trong giảng dạy và quản trị đại học từ Cuộc thi AI ĐHTV 2026")
                 .titleEn("Evaluation Framework for Applied AI Solutions in Teaching and University Governance from TVU AI Contest 2026")
-                .authors("TS. Nguyễn Khắc Thiện, ThS. Trịnh Minh Trường")
-                .correspondingAuthor("TS. Nguyễn Khắc Thiện")
+                .authors("TS. Nguyễn Thiện Nhân, ThS. Trịnh Minh Trường")
+                .correspondingAuthor("TS. Nguyễn Thiện Nhân")
                 .ownerUsername("son.nq")
                 .affiliation("Phòng KH,CN&ĐMST, Trường Đại học Trưng Vương")
                 .field("Trí tuệ nhân tạo & Quản trị đại học")
@@ -649,12 +649,12 @@ public class DataInitializer implements CommandLineRunner {
                 .deadlineDate(LocalDate.of(2026, 8, 8))
                 .budgetMillions(BigDecimal.valueOf(45))
                 .expectedOutputsJson(JsonListUtil.toJson(List.of("01 Báo cáo tổng kết đề tài cấp Trường", "01 Bài báo khoa học (MS-2025-021)")))
-                .abstractText("Đề tài được giao theo QĐ số 648/QĐ-ĐHTV ngày 08/08/2025 (Phó Hiệu trưởng Lê Hùng Sơn ký), thời gian thực hiện 12 tháng, kinh phí 45 triệu đồng từ nguồn Khoa Kinh tế.")
+                .abstractText("Đề tài được giao theo QĐ số 648/QĐ-ĐHTV ngày 08/08/2025 (Phó Hiệu trưởng Lê Hùng Sang ký), thời gian thực hiện 12 tháng, kinh phí 45 triệu đồng từ nguồn Khoa Kinh tế.")
                 .keywordsJson(JsonListUtil.toJson(List.of("Chất lượng lao động", "Dệt may", "Công ty may Hồ Gươm", "QĐ 648/QĐ-ĐHTV")))
                 .rawDossierText("""
                         HỒ SƠ ĐỀ TÀI KH&CN CẤP TRƯỜNG ĐHTV-02/2025
                         - Căn cứ giao nhiệm vụ: Quyết định số 648/QĐ-ĐHTV ngày 08/08/2025 về việc giao nhiệm vụ nghiên cứu đề tài khoa học cấp Trường năm 2025.
-                        - Căn cứ quy định: Quyết định số 402/QĐ-ĐHTV ngày 04/07/2024 ban hành Quy định về quản lý đề tài KH&CN cấp trường; Quyết định số 597/QĐ-ĐHTV ngày 28/07/2025 thành lập Hội đồng tuyển chọn (PGS.TS. Lê Hùng Sơn Chủ tịch, PGS.TS. Hoàng Minh Thảo Phản biện 1, PGS.TS. An Như Hải Phản biện 2).
+                        - Căn cứ quy định: Quyết định số 402/QĐ-ĐHTV ngày 04/07/2024 ban hành Quy định về quản lý đề tài KH&CN cấp trường; Quyết định số 597/QĐ-ĐHTV ngày 28/07/2025 thành lập Hội đồng tuyển chọn (PGS.TS. Lê Hùng Sang Chủ tịch, PGS.TS. Hoàng Minh Thảo Phản biện 1, PGS.TS. An Như Hải Phản biện 2).
                         - Chủ nhiệm đề tài: TS. Nguyễn Huy Oanh (Khoa Kinh tế).
                         - Thời gian thực hiện: 12 tháng. Kinh phí duyệt: 45.000.000 VNĐ (nguồn Khoa Kinh tế).
                         - Tiến độ: Đã hoàn thành khảo sát 180 công nhân và cán bộ kỹ thuật tại Công ty may Hồ Gươm; đang tổng hợp báo cáo giữa kỳ và hoàn thiện bản thảo MS-2025-021.
@@ -699,7 +699,7 @@ public class DataInitializer implements CommandLineRunner {
         ResearchProjectEntity prj9 = ResearchProjectEntity.builder()
                 .code("ĐHTV-NCM-01/2025")
                 .title("Xây dựng nhóm nghiên cứu mạnh về Trí tuệ nhân tạo ứng dụng và Chuyển đổi số giáo dục đại học")
-                .principalInvestigator("PGS.TS. Lê Hùng Sơn")
+                .principalInvestigator("PGS.TS. Lê Hùng Sang")
                 .ownerUsername("son.nq")
                 .unit("Khoa Công nghệ Thông tin")
                 .field("Trí tuệ nhân tạo & Chuyển đổi số")
@@ -753,7 +753,7 @@ public class DataInitializer implements CommandLineRunner {
         ResearchProjectEntity prj11 = ResearchProjectEntity.builder()
                 .code("ĐHTV-AI-2026-01")
                 .title("Ứng dụng trí tuệ nhân tạo hỗ trợ kiểm tra thể thức văn bản và chức năng nhiệm vụ đơn vị theo QĐ 329 & QĐ 754")
-                .principalInvestigator("TS. Nguyễn Khắc Thiện")
+                .principalInvestigator("TS. Nguyễn Thiện Nhân")
                 .ownerUsername("son.nq")
                 .unit("Phòng KH,CN&ĐMST")
                 .field("Trí tuệ nhân tạo & Quản trị hành chính")
@@ -899,7 +899,7 @@ public class DataInitializer implements CommandLineRunner {
                         .status(OutputStatus.DA_THAM_DINH)
                         .build(),
                 ResearchOutputEntity.builder()
-                        .lecturerName("PGS.TS. Lê Hùng Sơn")
+                        .lecturerName("PGS.TS. Lê Hùng Sang")
                         .lecturerCode("GV-BGH-002")
                         .ownerUsername("son.nq")
                         .unit("Ban Giám hiệu")
@@ -933,7 +933,7 @@ public class DataInitializer implements CommandLineRunner {
                         .status(OutputStatus.DA_THAM_DINH)
                         .build(),
                 ResearchOutputEntity.builder()
-                        .lecturerName("TS. Nguyễn Khắc Thiện")
+                        .lecturerName("TS. Nguyễn Thiện Nhân")
                         .lecturerCode("GV-KHCN-002")
                         .ownerUsername("son.nq")
                         .unit("Phòng KH,CN&ĐMST")
