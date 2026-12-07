@@ -13,6 +13,7 @@ import com.tvu.research.exception.AiGatewayException;
 import com.tvu.research.exception.BusinessRuleException;
 import com.tvu.research.exception.ResourceNotFoundException;
 import com.tvu.research.repository.*;
+import com.tvu.research.security.ModuleAccess;
 import com.tvu.research.security.SecurityUtils;
 import com.tvu.research.security.UserPrincipal;
 import com.tvu.research.service.IAiGateway;
@@ -161,7 +162,7 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
 
         switch (taskType) {
             case QD402_REVIEW -> {
-                if (targetId == null) {
+                if (targetId == null || !ModuleAccess.canReadProjects(current.getRole())) {
                     return null;
                 }
                 ResearchProjectEntity project = projectRepository.findByIdAndDeletedFalse(targetId)
@@ -192,8 +193,8 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                 recordCode = ms.getCode();
             }
             case EXEC_DASHBOARD -> {
-                if (current.getRole() != UserRole.EXECUTIVE_BOARD && current.getRole() != UserRole.RESEARCH_MANAGER) {
-                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý KH&CN (Trưởng phòng) được xem Báo cáo Điều hành AI.");
+                if (current.getRole() != UserRole.EXECUTIVE_BOARD) {
+                    throw new AccessDeniedException("Chỉ Ban Giám hiệu được xem Báo cáo Điều hành AI.");
                 }
                 recordCode = "EXEC-DASHBOARD";
             }
@@ -250,7 +251,9 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
     @Override
     @Transactional(readOnly = true)
     public List<AiRunResponse> listRecentRuns() {
+        UserRole role = SecurityUtils.currentUser().getRole();
         return aiRunRepository.findTop50ByOrderByCreatedAtDescIdDesc().stream()
+                .filter(run -> ModuleAccess.canReadAiTask(role, run.getTaskType()))
                 .map(AiRunResponse::from)
                 .toList();
     }
@@ -259,8 +262,8 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
         UserRole role = current.getRole();
         switch (taskType) {
             case EXEC_DASHBOARD -> {
-                if (role != UserRole.EXECUTIVE_BOARD && role != UserRole.RESEARCH_MANAGER) {
-                    throw new AccessDeniedException("Chỉ Ban Giám hiệu hoặc Quản lý KH&CN (Trưởng phòng) được chạy Báo cáo Điều hành AI.");
+                if (role != UserRole.EXECUTIVE_BOARD) {
+                    throw new AccessDeniedException("Chỉ Ban Giám hiệu được chạy Báo cáo Điều hành AI.");
                 }
             }
             case QD402_REVIEW, QD287_HEMIS -> {

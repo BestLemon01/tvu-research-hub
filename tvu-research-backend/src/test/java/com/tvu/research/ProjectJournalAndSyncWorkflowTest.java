@@ -184,13 +184,68 @@ class ProjectJournalAndSyncWorkflowTest {
         assertTrue(csv.startsWith("\uFEFF"));
         assertTrue(csv.contains("10.64223/tvu-j.2026.04.014"));
 
-        // Audit logs recorded
+        // Audit logs recorded (Ban Giám hiệu sees the whole trail)
+        String execToken = loginAs("oanh.nh");
         MvcResult auditRes = mockMvc.perform(get("/api/v1/audit-logs")
-                        .header("Authorization", "Bearer " + rmToken))
+                        .header("Authorization", "Bearer " + execToken))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode logs = objectMapper.readTree(auditRes.getResponse().getContentAsString()).path("data");
         assertTrue(logs.size() >= 4);
+
+        // Trưởng phòng KH,CN&ĐMST never receives the Tạp chí audit trail
+        MvcResult rmAuditRes = mockMvc.perform(get("/api/v1/audit-logs")
+                        .header("Authorization", "Bearer " + rmToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        for (JsonNode log : objectMapper.readTree(rmAuditRes.getResponse().getContentAsString()).path("data")) {
+            assertFalse(log.path("module").asText().contains("Tạp chí"), "RM must not see journal audit logs");
+        }
+    }
+
+    @Test
+    @DisplayName("Phòng KH,CN&ĐMST and Tạp chí Khoa học staff cannot read each other's records; only Ban Giám hiệu reads both")
+    void testCrossUnitIsolation() throws Exception {
+        String rsToken = loginAs("chuyenvien.khcn");
+        String rmToken = loginAs("son.nq");
+        String jsToken = loginAs("chuyenvien.tapchi");
+        String jmToken = loginAs("mai.dtt");
+        String execToken = loginAs("oanh.nh");
+        String adminToken = loginAs("admin.tvu");
+
+        for (String token : new String[]{jsToken, jmToken, adminToken}) {
+            mockMvc.perform(get("/api/v1/research-projects").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/research-outputs").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+        }
+        for (String token : new String[]{rsToken, rmToken, adminToken}) {
+            mockMvc.perform(get("/api/v1/manuscripts").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+            mockMvc.perform(get("/api/v1/reviewers").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+        }
+        for (String token : new String[]{rsToken, rmToken, jsToken, jmToken, adminToken}) {
+            mockMvc.perform(get("/api/v1/dashboard/summary").header("Authorization", "Bearer " + token))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(get("/api/v1/research-projects").header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/manuscripts").header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/research-outputs").header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isOk());
+
+        MvcResult jmProposals = mockMvc.perform(get("/api/v1/ai-proposals").header("Authorization", "Bearer " + jmToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        for (JsonNode p : objectMapper.readTree(jmProposals.getResponse().getContentAsString()).path("data")) {
+            assertEquals("JOURNAL", p.path("targetModule").asText());
+        }
+        MvcResult adminProposals = mockMvc.perform(get("/api/v1/ai-proposals").header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertEquals(0, objectMapper.readTree(adminProposals.getResponse().getContentAsString()).path("data").size());
     }
 
     @Test

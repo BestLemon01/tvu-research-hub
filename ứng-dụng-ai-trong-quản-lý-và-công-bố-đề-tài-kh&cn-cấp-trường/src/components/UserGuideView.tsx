@@ -53,75 +53,64 @@ const ROLE_MATRIX_ROWS: Array<RoleMatrixRowExport & { roleKey: UserRoleKey }> = 
     roleKey: 'research_manager',
     roleLabel: '1. Quản lý KH&CN',
     scope: '(Trưởng phòng KH,CN&ĐMST)',
-    qd402:
-      'Xem nghiệp vụ quản lý đề tài, dữ liệu liên thông hai chiều & báo cáo liên quan; phê duyệt/chốt đầu việc thuộc thẩm quyền lãnh đạo phòng (không sửa trực tiếp thao tác chi tiết hằng ngày)',
-    journal:
-      'Xem trạng thái đề tài liên kết & dữ liệu liên thông hai chiều (không sửa nghiệp vụ tạp chí)',
-    qd287: 'Xem quy đổi giờ & báo cáo liên quan; phê duyệt/chốt thẩm định thuộc thẩm quyền',
-    exec: 'Xem tổng quan điều hành, cảnh báo tiến độ & báo cáo điều hành liên quan',
+    qd402: 'Xem toàn bộ nghiệp vụ đề tài 7 giai đoạn; phê duyệt chuyển giai đoạn, gia hạn, nghiệm thu và chốt liên thông Chiều 1 (không sửa thao tác chi tiết hằng ngày)',
+    journal: 'Không truy cập (nghiệp vụ riêng của Tạp chí Khoa học)',
+    qd287: 'Xem quy đổi giờ; thẩm định đạt / yêu cầu bổ sung và xuất dữ liệu HEMIS',
+    exec: 'Không truy cập (dành riêng Ban Giám hiệu)',
   },
   {
     roleKey: 'journal_manager',
     roleLabel: '2. Quản lý Tạp chí',
     scope: '(Tổng Biên tập Tạp chí Khoa học)',
-    qd402: 'Xem tiến độ đề tài liên kết & dữ liệu liên thông hai chiều (không sửa nghiệp vụ đề tài)',
-    journal:
-      'Xem nghiệp vụ xuất bản 12 bước, dữ liệu liên thông hai chiều & báo cáo liên quan; phê duyệt/chốt đầu việc thuộc thẩm quyền (không sửa trực tiếp thao tác chi tiết hằng ngày)',
-    qd287: 'Xem dữ liệu công bố liên quan sau đồng bộ hai chiều',
-    exec: 'Xem cảnh báo tiến độ xuất bản/phản biện & báo cáo liên quan',
+    qd402: 'Không truy cập (nghiệp vụ riêng của Phòng KH,CN&ĐMST)',
+    journal: 'Xem toàn bộ quy trình xuất bản 12 bước; duyệt đăng (Bước 10), từ chối/rút bài, cấp DOI và chốt liên thông Chiều 2 (không sửa thao tác chi tiết hằng ngày)',
+    qd287: 'Không truy cập (nghiệp vụ riêng của Phòng KH,CN&ĐMST)',
+    exec: 'Không truy cập (dành riêng Ban Giám hiệu)',
   },
   {
     roleKey: 'research_specialist',
     roleLabel: '3. Chuyên viên Phòng KH,CN&ĐMST',
     scope: '',
-    qd402:
-      'Thấy, thao tác & chỉnh sửa trực tiếp toàn bộ nghiệp vụ quản lý đề tài 7 giai đoạn và liên thông hai chiều',
-    journal: 'Xem tiến độ đề tài liên kết & nội dung liên thông hai chiều',
-    qd287:
-      'Thấy, thao tác & chỉnh sửa trực tiếp quy đổi giờ NCKH, đối soát minh chứng & xuất dữ liệu HEMIS',
-    exec: 'Xem tổng quan, theo dõi cảnh báo & chạy tổng hợp báo cáo liên quan',
+    qd402: 'Thấy, thao tác & chỉnh sửa trực tiếp nghiệp vụ đề tài 7 giai đoạn; thực hiện liên thông Chiều 1 (chỉ thấy trạng thái "Đã liên thông", không mở hồ sơ của Tạp chí)',
+    journal: 'Không truy cập (nghiệp vụ riêng của Tạp chí Khoa học)',
+    qd287: 'Thấy, thao tác & chỉnh sửa trực tiếp quy đổi giờ NCKH, đối soát minh chứng & xuất dữ liệu HEMIS',
+    exec: 'Không truy cập (dành riêng Ban Giám hiệu)',
   },
   {
     roleKey: 'journal_specialist',
     roleLabel: '4. Chuyên viên Tạp chí Khoa học',
     scope: '',
-    qd402: 'Xem tiến độ đề tài liên kết & nội dung liên thông hai chiều',
-    journal:
-      'Thấy, thao tác & chỉnh sửa trực tiếp quy trình xuất bản 12 bước, danh mục chuyên gia & liên thông hai chiều',
-    qd287: 'Xem dữ liệu bài báo khoa học sau đồng bộ liên thông hai chiều',
-    exec: 'Theo dõi cảnh báo phản biện/xuất bản & báo cáo liên quan',
+    qd402: 'Không truy cập (nghiệp vụ riêng của Phòng KH,CN&ĐMST)',
+    journal: 'Thấy, thao tác & chỉnh sửa trực tiếp quy trình 12 bước, danh mục chuyên gia, phản biện kín; tiếp nhận bản thảo liên thông Chiều 1 (chỉ thấy mã đề tài liên kết)',
+    qd287: 'Không truy cập (nghiệp vụ riêng của Phòng KH,CN&ĐMST)',
+    exec: 'Không truy cập (dành riêng Ban Giám hiệu)',
   },
   {
     roleKey: 'executive_board',
     roleLabel: '5. Ban Giám hiệu',
     scope: '',
-    qd402: 'Xem tổng quan & tiến độ đề tài phục vụ giám sát, chỉ đạo',
-    journal: 'Xem tổng quan tiến độ xuất bản & chỉ số liên quan',
-    qd287: 'Xem tổng hợp giờ chuẩn & báo cáo phục vụ chỉ đạo',
-    exec: 'Xem toàn diện dashboard điều hành, cảnh báo quá hạn & báo cáo điều hành AI (không can thiệp sửa dữ liệu chi tiết)',
+    qd402: 'Xem tổng quan & tiến độ toàn bộ đề tài phục vụ giám sát, chỉ đạo (không sửa dữ liệu)',
+    journal: 'Xem tổng quan tiến độ xuất bản (không xem danh tính chuyên gia phản biện)',
+    qd287: 'Xem tổng hợp giờ chuẩn & xuất báo cáo HEMIS phục vụ chỉ đạo',
+    exec: 'Xem toàn diện dashboard điều hành, cảnh báo quá hạn & chạy Báo cáo Điều hành AI',
   },
   {
     roleKey: 'pi',
     roleLabel: '6. Chủ nhiệm đề tài',
     scope: '',
-    qd402:
-      'Chỉ thấy & thao tác trên hồ sơ đề tài của chính mình (đăng ký, cập nhật thuyết minh, đề nghị gia hạn, rà soát AI hồ sơ cá nhân)',
-    journal:
-      'Chỉ xem trạng thái tiến độ/liên thông của bản thảo liên quan đến cá nhân; nhận phản biện ẩn danh & gửi giải trình chỉnh sửa khi được yêu cầu',
-    qd287:
-      'Chỉ kê khai/cập nhật/xóa sản phẩm chưa thẩm định & theo dõi tiến độ định mức giờ chuẩn cá nhân',
-    exec: 'Không truy cập tổng quan điều hành và báo cáo điều hành của toàn trường/hai phòng',
+    qd402: 'Chỉ thấy & thao tác trên hồ sơ đề tài của chính mình (đăng ký, cập nhật thuyết minh, xin gia hạn, tự rà soát AI)',
+    journal: 'Chỉ xem bản thảo do mình nộp; nhận phản biện ẩn danh & gửi giải trình chỉnh sửa',
+    qd287: 'Chỉ kê khai/cập nhật sản phẩm chưa thẩm định & theo dõi định mức giờ chuẩn của chính mình',
+    exec: 'Không truy cập (dành riêng Ban Giám hiệu)',
   },
   {
     roleKey: 'system_admin',
     roleLabel: '7. Quản trị hệ thống',
     scope: '',
-    qd402:
-      'Giám sát kỹ thuật dữ liệu & nhật ký truy vết (không can thiệp chỉnh sửa chuyên môn đề tài)',
-    journal:
-      'Giám sát kỹ thuật dữ liệu & nhật ký truy vết (không can thiệp quy trình biên tập - phản biện)',
-    qd287: 'Giám sát kỹ thuật dữ liệu & nhật ký thẩm định (không tự ý sửa giờ chuẩn)',
-    exec: 'Quản lý tài khoản, cấp/đổi vai trò, khóa tài khoản, thu hồi phiên đăng nhập tức thì & tra cứu nhật ký hệ thống',
+    qd402: 'Không xem dữ liệu nghiệp vụ đề tài',
+    journal: 'Không xem dữ liệu nghiệp vụ tạp chí',
+    qd287: 'Không xem dữ liệu quy đổi giờ',
+    exec: 'Quản lý tài khoản, cấp/đổi vai trò, khóa tài khoản, thu hồi phiên đăng nhập tức thì & giám sát nhật ký truy vết',
   },
 ];
 
@@ -137,22 +126,22 @@ const GUIDE_SECTIONS: GuideSection[] = [
       {
         stepTitle: 'Quản lý KH&CN (Trưởng phòng KH,CN&ĐMST)',
         detail:
-          'Xem nghiệp vụ quản lý đề tài KH&CN, quy đổi giờ NCKH, dữ liệu liên thông hai chiều và báo cáo liên quan; phê duyệt hoặc chốt các đầu việc thuộc thẩm quyền lãnh đạo phòng (không sửa trực tiếp thao tác chi tiết hằng ngày).',
+          'Xem nghiệp vụ đề tài KH&CN và quy đổi giờ NCKH của Phòng KH,CN&ĐMST; phê duyệt hoặc chốt các đầu việc thuộc thẩm quyền lãnh đạo phòng, kể cả liên thông Chiều 1 (không sửa thao tác chi tiết hằng ngày, không truy cập nghiệp vụ Tạp chí Khoa học).',
       },
       {
         stepTitle: 'Quản lý Tạp chí (Tổng Biên tập Tạp chí Khoa học)',
         detail:
-          'Xem nghiệp vụ xuất bản tạp chí 12 bước, dữ liệu liên thông hai chiều và báo cáo liên quan; phê duyệt hoặc chốt các đầu việc biên tập - xuất bản thuộc thẩm quyền (không sửa trực tiếp thao tác chi tiết hằng ngày).',
+          'Xem nghiệp vụ xuất bản tạp chí 12 bước; phê duyệt hoặc chốt các đầu việc biên tập - xuất bản thuộc thẩm quyền, kể cả cấp DOI liên thông Chiều 2 (không sửa thao tác chi tiết hằng ngày, không truy cập nghiệp vụ của Phòng KH,CN&ĐMST).',
       },
       {
         stepTitle: 'Chuyên viên Phòng KH,CN&ĐMST',
         detail:
-          'Thấy và thao tác, chỉnh sửa trực tiếp nghiệp vụ quản lý đề tài của Phòng KH,CN&ĐMST, các nội dung liên thông hai chiều và quy đổi giờ, báo cáo liên quan.',
+          'Thấy và thao tác, chỉnh sửa trực tiếp nghiệp vụ đề tài và quy đổi giờ NCKH của Phòng KH,CN&ĐMST; thực hiện liên thông Chiều 1 nhưng không mở hồ sơ của Tạp chí Khoa học.',
       },
       {
         stepTitle: 'Chuyên viên Tạp chí Khoa học',
         detail:
-          'Thấy và thao tác, chỉnh sửa trực tiếp nghiệp vụ xuất bản của Tạp chí Khoa học, các nội dung liên thông hai chiều và báo cáo liên quan.',
+          'Thấy và thao tác, chỉnh sửa trực tiếp nghiệp vụ xuất bản và danh mục chuyên gia của Tạp chí Khoa học; tiếp nhận bản thảo liên thông nhưng không mở hồ sơ đề tài hay giờ NCKH của Phòng KH,CN&ĐMST.',
       },
       {
         stepTitle: 'Ban Giám hiệu',
@@ -167,7 +156,7 @@ const GUIDE_SECTIONS: GuideSection[] = [
       {
         stepTitle: 'Quản trị hệ thống',
         detail:
-          'Quản lý tài khoản người dùng, cấp mới, gán hoặc điều chỉnh vai trò, khóa tài khoản, thu hồi phiên đăng nhập tức thì và theo dõi nhật ký vận hành - thẩm định toàn hệ thống (không can thiệp chỉnh sửa nội dung chuyên môn của các đơn vị).',
+          'Quản lý tài khoản người dùng, cấp mới, gán hoặc điều chỉnh vai trò, khóa tài khoản, thu hồi phiên đăng nhập tức thì và giám sát nhật ký truy vết (không xem, không chỉnh sửa dữ liệu nghiệp vụ của các đơn vị).',
       },
     ],
   },

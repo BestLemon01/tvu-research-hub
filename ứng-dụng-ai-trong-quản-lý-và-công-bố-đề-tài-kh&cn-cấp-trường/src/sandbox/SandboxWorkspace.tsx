@@ -32,6 +32,12 @@ import {
 } from '../types/academic';
 import { checkConflictOfInterest, isReviewerAlreadyAssigned } from '../utils/coiChecker';
 import { calculateQD287Hours, QD287_BASE_HOURS } from '../utils/qd287Calculator';
+import {
+  canReadAiTask,
+  canReadModuleTrail,
+  canReadProposal,
+  classifyModuleLabel,
+} from '../utils/moduleAccess';
 import { SandboxDemoBar } from './SandboxDemoBar';
 import { RoleSwitcher } from './RoleSwitcher';
 import {
@@ -651,13 +657,16 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 
   const visibleProjects = useMemo(
     () =>
-      activeAccount.role === 'pi'
-        ? projects.filter((p) => p.ownerUsername === activeAccount.username)
-        : projects,
+      !activeAccount.allowedNavs.includes('qd402')
+        ? []
+        : activeAccount.role === 'pi'
+          ? projects.filter((p) => p.ownerUsername === activeAccount.username)
+          : projects,
     [activeAccount, projects],
   );
 
   const visibleManuscripts = useMemo(() => {
+    if (!activeAccount.allowedNavs.includes('journal')) return [];
     const canSeeReviewers =
       activeAccount.role === 'journal_specialist' || activeAccount.role === 'journal_manager';
     const base =
@@ -669,10 +678,26 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 
   const visibleOutputs = useMemo(
     () =>
-      activeAccount.role === 'pi'
-        ? outputs.filter((o) => o.lecturerCode === activeAccount.lecturerCode)
-        : outputs,
+      !activeAccount.allowedNavs.includes('qd287_hemis')
+        ? []
+        : activeAccount.role === 'pi'
+          ? outputs.filter((o) => o.lecturerCode === activeAccount.lecturerCode)
+          : outputs,
     [activeAccount, outputs],
+  );
+
+  // Governance data scoped to the unit that owns each module (mirrors backend ModuleAccess).
+  const scopedAuditLogs = useMemo(
+    () => auditLogs.filter((l) => canReadModuleTrail(activeAccount.role, classifyModuleLabel(l.module))),
+    [activeAccount, auditLogs],
+  );
+  const scopedAiRuns = useMemo(
+    () => aiRuns.filter((r) => canReadAiTask(activeAccount.role, r.taskType)),
+    [activeAccount, aiRuns],
+  );
+  const scopedAiProposals = useMemo(
+    () => aiProposals.filter((p) => canReadProposal(activeAccount.role, p.targetModule)),
+    [activeAccount, aiProposals],
   );
 
   const dashboardSummary = useMemo<DashboardSummary>(() => {
@@ -1653,11 +1678,11 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="inline-flex items-center gap-2 min-h-[36px] px-3 rounded-[6px] bg-white border border-[var(--line-strong)] text-[13px] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                className="inline-flex items-center gap-2 min-h-[36px] px-3 rounded-[6px] bg-[#397ECF] border border-[#397ECF] text-[13px] font-semibold text-white hover:bg-[#2F6BB3] cursor-pointer"
                 title="Tìm nhanh (Ctrl+K)"
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
-                <kbd className="hidden md:inline font-mono text-[13px] text-[var(--ink)]">Ctrl K</kbd>
+                <kbd className="hidden md:inline font-mono text-[13px] text-white">Ctrl K</kbd>
               </button>
 
               <button
@@ -1666,7 +1691,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
                   setDemoTourActive(true);
                   applyDemoStep(0);
                 }}
-                className="btn-secondary btn-sm min-h-[36px]"
+                className="inline-flex items-center min-h-[36px] px-3 rounded-[6px] bg-[#397ECF] border border-[#397ECF] text-[13px] font-semibold text-white hover:bg-[#2F6BB3] cursor-pointer"
               >
                 {demoTourActive ? 'Chạy lại 9 bước' : 'Hướng dẫn 9 bước'}
               </button>
@@ -1878,10 +1903,10 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               activeAccount={activeAccount}
               projects={visibleProjects}
               manuscripts={visibleManuscripts}
-              reviewers={reviewers}
-              auditLogs={auditLogs}
-              aiRuns={aiRuns}
-              aiProposals={aiProposals}
+              reviewers={activeAccount.permissions.canViewReviewers ? reviewers : []}
+              auditLogs={scopedAuditLogs}
+              aiRuns={scopedAiRuns}
+              aiProposals={scopedAiProposals}
               onConfirmProposal={handleConfirmProposal}
               onRejectProposal={handleRejectProposal}
             />

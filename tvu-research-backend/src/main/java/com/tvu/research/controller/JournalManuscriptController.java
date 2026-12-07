@@ -36,14 +36,14 @@ public class JournalManuscriptController {
     private final ICrossrefService crossrefService;
 
     @Operation(summary = "List journal manuscripts")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_READER)
     @GetMapping("/manuscripts")
     public ResponseEntity<ApiResponse<List<JournalManuscriptResponse>>> listManuscripts() {
         return ResponseEntity.ok(ApiResponse.ok(journalService.listManuscripts()));
     }
 
     @Operation(summary = "List reviewer database")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_STAFF)
     @GetMapping("/reviewers")
     public ResponseEntity<ApiResponse<List<ReviewerResponse>>> listReviewers() {
         return ResponseEntity.ok(ApiResponse.ok(journalService.listReviewers()));
@@ -110,7 +110,7 @@ public class JournalManuscriptController {
     }
 
     @Operation(summary = "Get per-manuscript timeline (double-blind redacted & IDOR protected for PI)")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_JOURNAL_READER)
     @GetMapping("/manuscripts/{id}/timeline")
     public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getManuscriptTimeline(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(journalService.getTimeline(id)));

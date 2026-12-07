@@ -166,7 +166,7 @@ class AiGuardrailAndMcpTest {
                 outputRepository, dashboardService, objectMapper
         );
 
-        UserPrincipal rm = new UserPrincipal(userRepository.findByUsernameIgnoreCaseAndDeletedFalse("son.nq").orElseThrow());
+        UserPrincipal rm = new UserPrincipal(userRepository.findByUsernameIgnoreCaseAndDeletedFalse("oanh.nh").orElseThrow());
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(rm, null, rm.getAuthorities())
         );

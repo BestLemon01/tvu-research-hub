@@ -33,7 +33,7 @@ public class ResearchProjectController {
     private final IProjectService projectService;
 
     @Operation(summary = "List research projects")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_PROJECT_READER)
     @GetMapping
     public ResponseEntity<ApiResponse<List<ResearchProjectResponse>>> list(
             @RequestParam(defaultValue = "false") boolean mineOnly
@@ -42,7 +42,7 @@ public class ResearchProjectController {
     }
 
     @Operation(summary = "Get a research project by ID")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_PROJECT_READER)
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ResearchProjectResponse>> getById(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(projectService.getProject(id)));
@@ -114,7 +114,7 @@ public class ResearchProjectController {
     }
 
     @Operation(summary = "Get per-project chronological decision timeline (PI IDOR protected)")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_PROJECT_READER)
     @GetMapping("/{id}/timeline")
     public ResponseEntity<ApiResponse<List<AuditLogResponse>>> getTimeline(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.ok(projectService.getTimeline(id)));

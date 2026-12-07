@@ -22,7 +22,7 @@ public class DashboardController {
     private final IDashboardService dashboardService;
 
     @Operation(summary = "Get aggregated dashboard summary (non-PI management roles only)")
-    @PreAuthorize(RoleConstants.HAS_STAFF_OR_EXEC)
+    @PreAuthorize(RoleConstants.HAS_EXECUTIVE_BOARD)
     @GetMapping("/summary")
     public ResponseEntity<ApiResponse<DashboardSummaryResponse>> summary() {
         return ResponseEntity.ok(ApiResponse.ok(dashboardService.getSummary()));

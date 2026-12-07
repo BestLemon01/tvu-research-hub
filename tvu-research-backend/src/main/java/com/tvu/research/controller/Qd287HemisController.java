@@ -32,7 +32,7 @@ public class Qd287HemisController {
     private final IQd287HemisService qd287HemisService;
 
     @Operation(summary = "List research output records for QĐ 287 and HEMIS")
-    @PreAuthorize(RoleConstants.HAS_ANY_ROLE)
+    @PreAuthorize(RoleConstants.HAS_PROJECT_READER)
     @GetMapping
     public ResponseEntity<ApiResponse<List<ResearchOutputResponse>>> list() {
         return ResponseEntity.ok(ApiResponse.ok(qd287HemisService.listOutputs()));

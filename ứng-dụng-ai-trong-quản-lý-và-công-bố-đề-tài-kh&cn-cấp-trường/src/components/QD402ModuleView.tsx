@@ -788,14 +788,21 @@ export function QD402ModuleView({
                     )}
 
                     {selectedProject.linkedManuscriptId ? (
-                      <button
-                        type="button"
-                        onClick={() => onOpenLinkedManuscript(selectedProject.linkedManuscriptId!)}
-                        className="btn-secondary btn-sm"
-                      >
-                        <span>Mở bài báo liên kết</span>
-                        <ArrowUpRight className="w-3.5 h-3.5" />
-                      </button>
+                      activeAccount.allowedNavs.includes('journal') ? (
+                        <button
+                          type="button"
+                          onClick={() => onOpenLinkedManuscript(selectedProject.linkedManuscriptId!)}
+                          className="btn-secondary btn-sm"
+                        >
+                          <span>Mở bài báo liên kết</span>
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                        </button>
+                      ) : (
+                        // Phòng KH,CN&ĐMST sees only that the hand-off happened, not Tạp chí's internal record.
+                        <span className="inline-flex items-center min-h-[32px] px-2.5 rounded-[6px] bg-[#EAF2FC] text-[#1F4E8C] text-[13px] font-medium">
+                          Đã liên thông sang Tạp chí Khoa học
+                        </span>
+                      )
                     ) : (
                       activeAccount.permissions.canSyncProjectToJournal &&
                       selectedProject.eligibleForJournalSync && (

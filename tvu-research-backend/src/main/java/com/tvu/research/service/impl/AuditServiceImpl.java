@@ -62,7 +62,9 @@ public class AuditServiceImpl implements IAuditService {
     @Override
     @Transactional(readOnly = true)
     public List<AuditLogResponse> listRecent() {
+        com.tvu.research.entity.enums.UserRole role = com.tvu.research.security.SecurityUtils.currentUser().getRole();
         return auditLogRepository.findTop100ByOrderByOccurredAtDescIdDesc().stream()
+                .filter(log -> com.tvu.research.security.ModuleAccess.canReadModuleTrail(role, log.getModule()))
                 .map(AuditLogResponse::from)
                 .toList();
     }

@@ -18,29 +18,29 @@ public enum UserRole {
             "research_specialist",
             "Chuyên viên Phòng KH,CN&ĐMST",
             "qd402",
-            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "user_guide"),
-            "Chế độ Chuyên viên Phòng KH,CN&ĐMST: Tiếp nhận, cập nhật hồ sơ đề tài, kiểm tra 7 thành phần QĐ 402, dự thảo TMP-04, liên thông Chiều 1, kê khai/chỉnh sửa QĐ 287 chưa duyệt và xuất CSV HEMIS."
+            List.of("qd402", "qd287_hemis", "ai_governance", "user_guide"),
+            "Chế độ Chuyên viên Phòng KH,CN&ĐMST: Tiếp nhận, cập nhật hồ sơ đề tài, kiểm tra 7 thành phần QĐ 402, dự thảo TMP-04, liên thông Chiều 1, kê khai/chỉnh sửa QĐ 287 chưa duyệt và xuất CSV HEMIS. Không truy cập nghiệp vụ Tạp chí Khoa học."
     ),
     RESEARCH_MANAGER(
             "research_manager",
             "Quản lý KH&CN (Trưởng phòng)",
             "qd402",
-            List.of("dashboard", "qd402", "journal", "qd287_hemis", "ai_governance", "user_guide"),
-            "Chế độ Quản lý KH&CN (Trưởng phòng): Phê duyệt chuyển 7 giai đoạn QĐ 402, duyệt gia hạn, chốt nghiệm thu & liên thông Chiều 1, duyệt đề xuất AI QĐ 402, thẩm định QĐ 287 và chạy Báo cáo Điều hành AI (không sửa thao tác chi tiết hằng ngày)."
+            List.of("qd402", "qd287_hemis", "ai_governance", "user_guide"),
+            "Chế độ Quản lý KH&CN (Trưởng phòng): Phê duyệt chuyển 7 giai đoạn QĐ 402, duyệt gia hạn, chốt nghiệm thu & liên thông Chiều 1, duyệt đề xuất AI QĐ 402 và thẩm định QĐ 287 (không sửa thao tác chi tiết hằng ngày, không truy cập nghiệp vụ Tạp chí Khoa học)."
     ),
     JOURNAL_SPECIALIST(
             "journal_specialist",
             "Chuyên viên Tạp chí Khoa học",
             "journal",
-            List.of("dashboard", "journal", "qd402", "qd287_hemis", "ai_governance", "user_guide"),
-            "Chế độ Chuyên viên Tạp chí Khoa học: Tiếp nhận và chỉnh sửa bản thảo, ghi nhận tỷ lệ trùng lặp Bước 3, quản lý Danh mục chuyên gia, mời/gỡ phản biện (COI), tổng hợp phiếu phản biện ẩn danh và điều phối các bước tác nghiệp biên tập."
+            List.of("journal", "ai_governance", "user_guide"),
+            "Chế độ Chuyên viên Tạp chí Khoa học: Tiếp nhận và chỉnh sửa bản thảo, ghi nhận tỷ lệ trùng lặp Bước 3, quản lý Danh mục chuyên gia, mời/gỡ phản biện (COI), tổng hợp phiếu phản biện ẩn danh và điều phối các bước tác nghiệp biên tập. Không truy cập nghiệp vụ đề tài và quy đổi giờ của Phòng KH,CN&ĐMST."
     ),
     JOURNAL_MANAGER(
             "journal_manager",
             "Quản lý Tạp chí (Tổng Biên tập)",
             "journal",
-            List.of("dashboard", "journal", "qd402", "qd287_hemis", "ai_governance", "user_guide"),
-            "Chế độ Quản lý Tạp chí (Tổng Biên tập): Xem tổng thể quy trình 12 bước, phê duyệt Duyệt đăng số (Bước 10), từ chối/rút bài, duyệt đề xuất AI Tạp chí và chốt Xuất bản & Cấp DOI đồng bộ Chiều 2 (không sửa thao tác chi tiết hằng ngày)."
+            List.of("journal", "ai_governance", "user_guide"),
+            "Chế độ Quản lý Tạp chí (Tổng Biên tập): Xem tổng thể quy trình 12 bước, phê duyệt Duyệt đăng số (Bước 10), từ chối/rút bài, duyệt đề xuất AI Tạp chí và chốt Xuất bản & Cấp DOI đồng bộ Chiều 2 (không sửa thao tác chi tiết hằng ngày, không truy cập nghiệp vụ của Phòng KH,CN&ĐMST)."
     ),
     EXECUTIVE_BOARD(
             "executive_board",
@@ -53,8 +53,8 @@ public enum UserRole {
             "system_admin",
             "Quản trị hệ thống",
             "admin_console",
-            List.of("admin_console", "dashboard", "ai_governance", "user_guide"),
-            "Chế độ Quản trị hệ thống: Cấp phát tài khoản, phân quyền vai trò, khóa/mở khóa tài khoản và đặt lại mật khẩu kèm thu hồi phiên JWT ngay lập tức."
+            List.of("admin_console", "ai_governance", "user_guide"),
+            "Chế độ Quản trị hệ thống: Cấp phát tài khoản, phân quyền vai trò, khóa/mở khóa tài khoản, đặt lại mật khẩu kèm thu hồi phiên JWT ngay lập tức và giám sát nhật ký truy vết (không xem hay sửa dữ liệu nghiệp vụ)."
     );
 
     private final String frontendKey;
@@ -73,8 +73,8 @@ public enum UserRole {
 
     public Map<String, Object> toPermissionMap() {
         return Map.ofEntries(
-                Map.entry("canViewDashboard", this != PI),
-                Map.entry("canRunExecutiveAI", this == RESEARCH_MANAGER || this == EXECUTIVE_BOARD),
+                Map.entry("canViewDashboard", this == EXECUTIVE_BOARD),
+                Map.entry("canRunExecutiveAI", this == EXECUTIVE_BOARD),
                 Map.entry("canCreateProject", this == PI || this == RESEARCH_SPECIALIST),
                 Map.entry("canEditProjectDossier", this == RESEARCH_SPECIALIST),
                 Map.entry("canEditChecklist", this == RESEARCH_SPECIALIST),

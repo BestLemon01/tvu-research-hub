@@ -79,7 +79,12 @@ export function CommandPalette({
       }
     }
 
-    for (const p of projects) {
+    // Defense in depth: only surface records of modules this role may open.
+    const scopedProjects = allowedNavs.includes('qd402') ? projects : [];
+    const scopedManuscripts = allowedNavs.includes('journal') ? manuscripts : [];
+    const scopedOutputs = allowedNavs.includes('qd287_hemis') ? outputs : [];
+
+    for (const p of scopedProjects) {
       const hay = `${p.code} ${p.title} ${p.principalInvestigator} ${p.unit} ${p.stage}`.toLowerCase();
       if (!q || hay.includes(q)) {
         list.push({
@@ -96,7 +101,7 @@ export function CommandPalette({
       }
     }
 
-    for (const m of manuscripts) {
+    for (const m of scopedManuscripts) {
       const hay = `${m.code} ${m.titleVi} ${m.authors} ${m.doi ?? ''} ${m.linkedProjectCode ?? ''}`.toLowerCase();
       if (!q || hay.includes(q)) {
         list.push({
@@ -113,7 +118,7 @@ export function CommandPalette({
       }
     }
 
-    for (const o of outputs) {
+    for (const o of scopedOutputs) {
       const hay = `${o.lecturerCode} ${o.lecturerName} ${o.title} ${o.evidenceCode}`.toLowerCase();
       if (q && hay.includes(q)) {
         list.push({

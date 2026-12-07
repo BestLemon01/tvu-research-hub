@@ -17,6 +17,7 @@ import com.tvu.research.repository.AttachmentRepository;
 import com.tvu.research.repository.JournalManuscriptRepository;
 import com.tvu.research.repository.ResearchOutputRepository;
 import com.tvu.research.repository.ResearchProjectRepository;
+import com.tvu.research.security.ModuleAccess;
 import com.tvu.research.security.SecurityUtils;
 import com.tvu.research.security.UserPrincipal;
 import com.tvu.research.service.IAttachmentService;
@@ -163,6 +164,9 @@ public class AttachmentServiceImpl implements IAttachmentService {
 
         return switch (type) {
             case PROJECT -> {
+                if (!ModuleAccess.canReadProjects(current.getRole())) {
+                    throw new AccessDeniedException("Vai trò hiện tại không được truy cập hồ sơ đề tài của Phòng KH,CN&ĐMST.");
+                }
                 ResearchProjectEntity project = projectRepository.findByIdAndDeletedFalse(entityId)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề tài ID=" + entityId));
                 if (isPi && !current.getUsername().equalsIgnoreCase(project.getOwnerUsername())) {
@@ -185,6 +189,9 @@ public class AttachmentServiceImpl implements IAttachmentService {
                 yield project.getCode();
             }
             case MANUSCRIPT -> {
+                if (!ModuleAccess.canReadJournal(current.getRole())) {
+                    throw new AccessDeniedException("Vai trò hiện tại không được truy cập hồ sơ của Tạp chí Khoa học.");
+                }
                 JournalManuscriptEntity ms = manuscriptRepository.findByIdAndDeletedFalse(entityId)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy bản thảo ID=" + entityId));
                 if (isPi && !current.getUsername().equalsIgnoreCase(ms.getOwnerUsername())) {
@@ -207,6 +214,9 @@ public class AttachmentServiceImpl implements IAttachmentService {
                 yield ms.getCode();
             }
             case OUTPUT -> {
+                if (!ModuleAccess.canReadProjects(current.getRole())) {
+                    throw new AccessDeniedException("Vai trò hiện tại không được truy cập hồ sơ quy đổi giờ NCKH của Phòng KH,CN&ĐMST.");
+                }
                 ResearchOutputEntity out = outputRepository.findByIdAndDeletedFalse(entityId)
                         .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm QĐ 287 ID=" + entityId));
                 if (isPi && !current.getUsername().equalsIgnoreCase(out.getOwnerUsername())

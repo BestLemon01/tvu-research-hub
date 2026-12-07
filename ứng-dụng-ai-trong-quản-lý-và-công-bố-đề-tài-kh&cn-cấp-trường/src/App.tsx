@@ -158,11 +158,13 @@ export default function App() {
 
   const refreshData = useCallback(async (user: SimulatedAccount): Promise<void> => {
     const seq = ++refreshSeqRef.current;
+    // Fetch only the modules this role owns: Phòng KH,CN&ĐMST and Tạp chí never load each other's records.
+    const navs = user.allowedNavs;
     const [prjs, mss, revs, outs] = await Promise.all([
-      apiClient.listProjects(false),
-      apiClient.listManuscripts(),
-      apiClient.listReviewers(),
-      apiClient.listOutputs(),
+      navs.includes('qd402') ? apiClient.listProjects(false) : Promise.resolve([] as ResearchProject[]),
+      navs.includes('journal') ? apiClient.listManuscripts() : Promise.resolve([] as JournalManuscript[]),
+      user.permissions.canViewReviewers ? apiClient.listReviewers() : Promise.resolve([] as ReviewerProfile[]),
+      navs.includes('qd287_hemis') ? apiClient.listOutputs() : Promise.resolve([] as ResearchOutputRecord[]),
     ]);
     if (seq !== refreshSeqRef.current) return;
 
@@ -901,12 +903,12 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="inline-flex items-center gap-2.5 min-h-[36px] px-3 rounded-[6px] bg-white border border-[var(--line-strong)] text-[13px] text-[var(--muted)] hover:text-[var(--ink)] hover:border-[var(--ink)]/30 cursor-pointer"
+                className="inline-flex items-center gap-2.5 min-h-[36px] px-3 rounded-[6px] bg-[#397ECF] border border-[#397ECF] text-[13px] font-semibold text-white hover:bg-[#2F6BB3] cursor-pointer"
                 title="Tìm nhanh đề tài, bản thảo, giảng viên (Ctrl+K)"
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
                 <span className="hidden sm:inline">Tìm nhanh</span>
-                <kbd className="font-mono text-[13px] text-[var(--ink)]">Ctrl K</kbd>
+                <kbd className="font-mono text-[13px] text-white">Ctrl K</kbd>
               </button>
             </div>
           </div>

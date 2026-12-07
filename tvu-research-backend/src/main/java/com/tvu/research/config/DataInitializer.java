@@ -238,7 +238,7 @@ public class DataInitializer implements CommandLineRunner {
                         .academicTitle("Phó Giáo sư, Tiến sĩ")
                         .affiliation("Trường Đại học Trưng Vương")
                         .internalTvu(true)
-                        .unit("Ban Giám hiệu")
+                        .unit("Khoa Công nghệ Thông tin")
                         .narrowSpecialtiesJson(JsonListUtil.toJson(List.of("Quản trị chiến lược đại học", "Chủ tịch HĐ tuyển chọn đề tài NCKH (QĐ 597/QĐ-ĐHTV)")))
                         .keywordsJson(JsonListUtil.toJson(List.of("QĐ 597", "Quản trị đại học", "Nhóm nghiên cứu mạnh")))
                         .activeReviews(1)
@@ -401,8 +401,8 @@ public class DataInitializer implements CommandLineRunner {
                 .code("MS-2025-021")
                 .titleVi("Nâng cao chất lượng lao động ngành dệt may Việt Nam trong hội nhập kinh tế quốc tế: Nghiên cứu trường hợp Công ty may Hồ Gươm")
                 .titleEn("Enhancing Labor Quality in Vietnam's Garment Industry under International Economic Integration: Case Study at Ho Guom Garment JSC")
-                .authors("TS. Nguyễn Huy Oanh, ThS. Trần Văn Minh")
-                .correspondingAuthor("TS. Nguyễn Huy Oanh")
+                .authors("TS. Nguyễn Văn Huy, ThS. Trần Văn Minh")
+                .correspondingAuthor("TS. Nguyễn Văn Huy")
                 .ownerUsername("oanh.nh")
                 .affiliation("Khoa Kinh tế, Trường Đại học Trưng Vương")
                 .field("Kinh tế & Quản trị nguồn nhân lực")
@@ -640,7 +640,7 @@ public class DataInitializer implements CommandLineRunner {
         ResearchProjectEntity prj7 = ResearchProjectEntity.builder()
                 .code("ĐHTV-02/2025")
                 .title("Chất lượng lao động ngành dệt may trong điều kiện hội nhập kinh tế quốc tế - Nghiên cứu trường hợp tại Công ty may Hồ Gươm")
-                .principalInvestigator("TS. Nguyễn Huy Oanh")
+                .principalInvestigator("TS. Nguyễn Văn Huy")
                 .ownerUsername("oanh.nh")
                 .unit("Khoa Kinh tế")
                 .field("Kinh tế & Quản trị nguồn nhân lực")
@@ -649,13 +649,13 @@ public class DataInitializer implements CommandLineRunner {
                 .deadlineDate(LocalDate.of(2026, 8, 8))
                 .budgetMillions(BigDecimal.valueOf(45))
                 .expectedOutputsJson(JsonListUtil.toJson(List.of("01 Báo cáo tổng kết đề tài cấp Trường", "01 Bài báo khoa học (MS-2025-021)")))
-                .abstractText("Đề tài được giao theo QĐ số 648/QĐ-ĐHTV ngày 08/08/2025 (Phó Hiệu trưởng Lê Hùng Sang ký), thời gian thực hiện 12 tháng, kinh phí 45 triệu đồng từ nguồn Khoa Kinh tế.")
+                .abstractText("Đề tài được giao theo QĐ số 648/QĐ-ĐHTV ngày 08/08/2025 (Phó Hiệu trưởng ký), thời gian thực hiện 12 tháng, kinh phí 45 triệu đồng từ nguồn Khoa Kinh tế.")
                 .keywordsJson(JsonListUtil.toJson(List.of("Chất lượng lao động", "Dệt may", "Công ty may Hồ Gươm", "QĐ 648/QĐ-ĐHTV")))
                 .rawDossierText("""
                         HỒ SƠ ĐỀ TÀI KH&CN CẤP TRƯỜNG ĐHTV-02/2025
                         - Căn cứ giao nhiệm vụ: Quyết định số 648/QĐ-ĐHTV ngày 08/08/2025 về việc giao nhiệm vụ nghiên cứu đề tài khoa học cấp Trường năm 2025.
                         - Căn cứ quy định: Quyết định số 402/QĐ-ĐHTV ngày 04/07/2024 ban hành Quy định về quản lý đề tài KH&CN cấp trường; Quyết định số 597/QĐ-ĐHTV ngày 28/07/2025 thành lập Hội đồng tuyển chọn (PGS.TS. Lê Hùng Sang Chủ tịch, PGS.TS. Hoàng Minh Thảo Phản biện 1, PGS.TS. An Như Hải Phản biện 2).
-                        - Chủ nhiệm đề tài: TS. Nguyễn Huy Oanh (Khoa Kinh tế).
+                        - Chủ nhiệm đề tài: TS. Nguyễn Văn Huy (Khoa Kinh tế).
                         - Thời gian thực hiện: 12 tháng. Kinh phí duyệt: 45.000.000 VNĐ (nguồn Khoa Kinh tế).
                         - Tiến độ: Đã hoàn thành khảo sát 180 công nhân và cán bộ kỹ thuật tại Công ty may Hồ Gươm; đang tổng hợp báo cáo giữa kỳ và hoàn thiện bản thảo MS-2025-021.
                         """)
@@ -675,7 +675,7 @@ public class DataInitializer implements CommandLineRunner {
         ResearchProjectEntity prj8 = ResearchProjectEntity.builder()
                 .code("ĐHTV-03/2025")
                 .title("Phát triển nông nghiệp công nghệ cao trong bối cảnh hội nhập quốc tế tại Thành phố Hà Nội")
-                .principalInvestigator("TS. Nguyễn Huy Oanh")
+                .principalInvestigator("TS. Nguyễn Văn Huy")
                 .ownerUsername("oanh.nh")
                 .unit("Khoa Kinh tế")
                 .field("Kinh tế Nông nghiệp & Hội nhập quốc tế")
@@ -689,7 +689,7 @@ public class DataInitializer implements CommandLineRunner {
                 .rawDossierText("""
                         HỒ SƠ ĐỀ TÀI KH&CN CẤP TRƯỜNG ĐHTV-03/2025
                         - Quyết định giao nhiệm vụ: QĐ 648/QĐ-ĐHTV ngày 08/08/2025.
-                        - Chủ nhiệm: TS. Nguyễn Huy Oanh - Khoa Kinh tế. Thời gian: 12 tháng. Kinh phí: 42.000.000 VNĐ.
+                        - Chủ nhiệm: TS. Nguyễn Văn Huy - Khoa Kinh tế. Thời gian: 12 tháng. Kinh phí: 42.000.000 VNĐ.
                         - Hợp đồng triển khai đã ký, chuẩn bị kế hoạch khảo sát 05 hợp tác xã nông nghiệp công nghệ cao tại Đông Anh, Gia Lâm và Mê Linh (Hà Nội).
                         """)
                 .build();
@@ -865,8 +865,8 @@ public class DataInitializer implements CommandLineRunner {
                         .status(OutputStatus.CHO_THAM_DINH)
                         .build(),
                 ResearchOutputEntity.builder()
-                        .lecturerName("TS. Nguyễn Huy Oanh")
-                        .lecturerCode("GV-BGH-001")
+                        .lecturerName("TS. Nguyễn Văn Huy")
+                        .lecturerCode("GV-KT-021")
                         .ownerUsername("oanh.nh")
                         .unit("Khoa Kinh tế")
                         .title("Đề tài ĐHTV-02/2025: Chất lượng lao động ngành dệt may tại Công ty may Hồ Gươm (QĐ 648/QĐ-ĐHTV)")
@@ -882,8 +882,8 @@ public class DataInitializer implements CommandLineRunner {
                         .status(OutputStatus.DA_THAM_DINH)
                         .build(),
                 ResearchOutputEntity.builder()
-                        .lecturerName("TS. Nguyễn Huy Oanh")
-                        .lecturerCode("GV-BGH-001")
+                        .lecturerName("TS. Nguyễn Văn Huy")
+                        .lecturerCode("GV-KT-021")
                         .ownerUsername("oanh.nh")
                         .unit("Khoa Kinh tế")
                         .title("Đề tài ĐHTV-03/2025: Phát triển nông nghiệp công nghệ cao tại Thành phố Hà Nội (QĐ 648/QĐ-ĐHTV)")
@@ -896,23 +896,6 @@ public class DataInitializer implements CommandLineRunner {
                         .evidenceCode("QĐ-648/QĐ-ĐHTV (ĐHTV-03/2025)")
                         .hemisSheet(HemisSheet.NV)
                         .sourceOrigin("Quyết định 648/QĐ-ĐHTV")
-                        .status(OutputStatus.DA_THAM_DINH)
-                        .build(),
-                ResearchOutputEntity.builder()
-                        .lecturerName("PGS.TS. Lê Hùng Sang")
-                        .lecturerCode("GV-BGH-002")
-                        .ownerUsername("son.nq")
-                        .unit("Ban Giám hiệu")
-                        .title("Tổ chức và hoạt động Nhóm nghiên cứu mạnh định hướng ứng dụng theo QĐ 430/QĐ-ĐHTV")
-                        .category(Qd287Category.HDGSNN)
-                        .baseHours(Qd287Category.HDGSNN.getBaseHours())
-                        .totalAuthors(2)
-                        .authorRole(AuthorRole.LEAD)
-                        .convertedHours(Qd287CalculatorUtil.calculateHours(Qd287Category.HDGSNN, 2, AuthorRole.LEAD))
-                        .publicationYear(2025)
-                        .evidenceCode("QĐ-430/QĐ-ĐHTV · Tạp chí HĐGSNN 0.75đ")
-                        .hemisSheet(HemisSheet.BBKH)
-                        .sourceOrigin("Nhóm NCM QĐ 430")
                         .status(OutputStatus.DA_THAM_DINH)
                         .build(),
                 ResearchOutputEntity.builder()
@@ -931,23 +914,6 @@ public class DataInitializer implements CommandLineRunner {
                         .hemisSheet(HemisSheet.BBKH)
                         .sourceOrigin("Hội đồng tuyển chọn QĐ 597")
                         .status(OutputStatus.DA_THAM_DINH)
-                        .build(),
-                ResearchOutputEntity.builder()
-                        .lecturerName("TS. Nguyễn Thiện Nhân")
-                        .lecturerCode("GV-KHCN-002")
-                        .ownerUsername("son.nq")
-                        .unit("Phòng KH,CN&ĐMST")
-                        .title("Bộ tiêu chí đánh giá sản phẩm Cuộc thi Ứng dụng trí tuệ nhân tạo (AI) theo QĐ 754/QĐ-ĐHTV")
-                        .category(Qd287Category.TECHNICAL_INITIATIVE)
-                        .baseHours(Qd287Category.TECHNICAL_INITIATIVE.getBaseHours())
-                        .totalAuthors(2)
-                        .authorRole(AuthorRole.LEAD)
-                        .convertedHours(Qd287CalculatorUtil.calculateHours(Qd287Category.TECHNICAL_INITIATIVE, 2, AuthorRole.LEAD))
-                        .publicationYear(2026)
-                        .evidenceCode("QĐ-754/QĐ-ĐHTV (05/10/2026)")
-                        .hemisSheet(HemisSheet.NV)
-                        .sourceOrigin("Cuộc thi AI QĐ 754")
-                        .status(OutputStatus.CHO_THAM_DINH)
                         .build(),
                 ResearchOutputEntity.builder()
                         .lecturerName("ThS. Nguyễn Thanh Nghị")

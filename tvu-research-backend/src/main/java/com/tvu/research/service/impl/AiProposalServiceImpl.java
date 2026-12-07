@@ -15,6 +15,7 @@ import com.tvu.research.exception.ResourceNotFoundException;
 import com.tvu.research.repository.AiProposalRepository;
 import com.tvu.research.repository.JournalManuscriptRepository;
 import com.tvu.research.repository.ResearchProjectRepository;
+import com.tvu.research.security.ModuleAccess;
 import com.tvu.research.security.SecurityUtils;
 import com.tvu.research.security.UserPrincipal;
 import com.tvu.research.service.IAiProposalService;
@@ -45,7 +46,9 @@ public class AiProposalServiceImpl implements IAiProposalService {
     @Override
     @Transactional(readOnly = true)
     public List<AiProposalResponse> listProposals() {
+        UserRole role = SecurityUtils.currentUser().getRole();
         return proposalRepository.findTop50ByOrderByCreatedAtDescIdDesc().stream()
+                .filter(p -> ModuleAccess.canReadProposalModule(role, p.getTargetModule()))
                 .map(AiProposalResponse::from)
                 .toList();
     }

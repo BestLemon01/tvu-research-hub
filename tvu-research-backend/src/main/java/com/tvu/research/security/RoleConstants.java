@@ -44,6 +44,12 @@ public final class RoleConstants {
             "hasAnyRole('RESEARCH_SPECIALIST', 'RESEARCH_MANAGER', 'EXECUTIVE_BOARD')";
     public static final String HAS_EXECUTIVE_BOARD =
             "hasRole('EXECUTIVE_BOARD')";
+    /** Đề tài QĐ 402 + QĐ 287 records belong to Phòng KH,CN&ĐMST; PI reads only own records (service-level). */
+    public static final String HAS_PROJECT_READER =
+            "hasAnyRole('PI', 'RESEARCH_SPECIALIST', 'RESEARCH_MANAGER', 'EXECUTIVE_BOARD')";
+    /** Tạp chí Khoa học records; PI reads only own manuscripts (service-level). */
+    public static final String HAS_JOURNAL_READER =
+            "hasAnyRole('PI', 'JOURNAL_SPECIALIST', 'JOURNAL_MANAGER', 'EXECUTIVE_BOARD')";
     public static final String HAS_APPROVER_ROLE =
             "hasAnyRole('RESEARCH_MANAGER', 'JOURNAL_MANAGER')";
 }

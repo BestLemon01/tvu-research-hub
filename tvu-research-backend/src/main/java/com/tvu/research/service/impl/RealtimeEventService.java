@@ -1,6 +1,7 @@
 package com.tvu.research.service.impl;
 
 import com.tvu.research.entity.enums.UserRole;
+import com.tvu.research.security.ModuleAccess;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -78,14 +79,14 @@ public class RealtimeEventService {
         staffPayload.put("summary", summary);
         staffPayload.put("timestamp", now);
 
-        // Sanitized signal for PI subscribers: prevents double-blind reviewer & cross-tenant audit leakage
+        // Full summary only to roles that own the module (cross-unit staff get a bare refresh signal).
         Map<String, Object> piPayload = new LinkedHashMap<>();
         piPayload.put("type", "DATA_CHANGED");
         piPayload.put("module", module);
         piPayload.put("timestamp", now);
 
         for (Subscriber subscriber : subscribers) {
-            Map<String, Object> payload = subscriber.role == UserRole.PI ? piPayload : staffPayload;
+            Map<String, Object> payload = ModuleAccess.canReadModuleTrail(subscriber.role, module) ? staffPayload : piPayload;
             if (!subscriber.sendEvent("data_changed", payload)) {
                 subscribers.remove(subscriber);
             }
