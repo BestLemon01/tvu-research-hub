@@ -105,6 +105,10 @@ public class McpServiceImpl implements IMcpService {
                 yield McpResponse.ok(request.getId(), out);
             }
             case "qd402.precheck_dry_run" -> {
+                UserRole role = SecurityUtils.currentUser().getRole();
+                if (role != UserRole.RESEARCH_SPECIALIST && role != UserRole.RESEARCH_MANAGER) {
+                    throw new AccessDeniedException("Chỉ Chuyên viên hoặc Quản lý KH&CN mới được gọi công cụ kiểm tra thử QĐ 402.");
+                }
                 Long projectId = toLong(args.get("projectId"));
                 if (projectId == null) {
                     yield McpResponse.error(request.getId(), -32602, "projectId is required.");

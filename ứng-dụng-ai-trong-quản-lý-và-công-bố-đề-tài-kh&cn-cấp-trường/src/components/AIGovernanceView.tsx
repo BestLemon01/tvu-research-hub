@@ -117,9 +117,11 @@ export function AIGovernanceView({
         name: 'qd402.precheck_dry_run',
         arguments: { projectId: firstProject ? Number(firstProject.id) : 0 },
       },
-      disabled: !firstProject,
+      disabled:
+        !firstProject ||
+        (activeAccount.role !== 'research_specialist' && activeAccount.role !== 'research_manager'),
       desc: firstProject
-        ? `Chạy kiểm tra thử hồ sơ ${firstProject.code}`
+        ? `Chạy kiểm tra thử hồ sơ ${firstProject.code} — dành cho Phòng KH,CN&ĐMST`
         : 'Cần có ít nhất 01 đề tài QĐ 402',
     },
   ];

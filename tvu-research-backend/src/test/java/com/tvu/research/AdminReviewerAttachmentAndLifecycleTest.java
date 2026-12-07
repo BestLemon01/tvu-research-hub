@@ -383,13 +383,14 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").doesNotExist());
 
-        // PI runs QD402 AI review with proposal creation
+        // PI runs QD402 AI review — even if createProposal=true is sent, PI must NOT stage staff approval proposals
         MvcResult runRes = mockMvc.perform(post("/api/v1/ai/analyze")
                         .header("Authorization", "Bearer " + piToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"taskType\":\"qd402_review\",\"targetId\":" + ownProject.getId() + ",\"createProposal\":true}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.markdown").isNotEmpty())
+                .andExpect(jsonPath("$.data.proposalId").doesNotExist())
                 .andReturn();
         long aiRunId = objectMapper.readTree(runRes.getResponse().getContentAsString())
                 .path("data").path("aiRunId").asLong();
@@ -402,7 +403,7 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.aiRunId").value(aiRunId))
                 .andExpect(jsonPath("$.data.markdown").isNotEmpty())
-                .andExpect(jsonPath("$.data.proposalId").isNumber());
+                .andExpect(jsonPath("$.data.proposalId").doesNotExist());
 
         mockMvc.perform(get("/api/v1/ai/runs/latest")
                         .param("taskType", "qd402_review")
@@ -411,6 +412,15 @@ class AdminReviewerAttachmentAndLifecycleTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.aiRunId").value(aiRunId))
                 .andExpect(jsonPath("$.data.markdown").isNotEmpty());
+
+        // Research Manager running with createProposal=true DOES stage a PENDING proposal
+        mockMvc.perform(post("/api/v1/ai/analyze")
+                        .header("Authorization", "Bearer " + rmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taskType\":\"qd402_review\",\"targetId\":" + ownProject.getId() + ",\"createProposal\":true}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.proposalId").isNumber())
+                .andExpect(jsonPath("$.data.proposalStatus").value("PENDING"));
 
         // PI IDOR blocked on another PI's project
         mockMvc.perform(get("/api/v1/ai/runs/latest")

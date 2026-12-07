@@ -313,6 +313,25 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
       ): Promise<AIAnalyzeResponse> => {
         await new Promise((r) => window.setTimeout(r, 450));
         const { activeAccount: user, projects: prjs, manuscripts: mss } = stateRef.current;
+        if (taskType === 'exec_dashboard' && user.role !== 'executive_board') {
+          throw new Error('Chỉ Ban Giám hiệu được chạy Báo cáo Điều hành AI.');
+        }
+        if (
+          (taskType === 'qd402_review' || taskType === 'qd287_hemis') &&
+          user.role !== 'pi' &&
+          user.role !== 'research_specialist' &&
+          user.role !== 'research_manager'
+        ) {
+          throw new Error('Vai trò hiện tại không có quyền chạy tác vụ AI này.');
+        }
+        if (
+          taskType === 'journal_triage' &&
+          user.role !== 'pi' &&
+          user.role !== 'journal_specialist' &&
+          user.role !== 'journal_manager'
+        ) {
+          throw new Error('Vai trò hiện tại không có quyền chạy AI Sơ loại Bản thảo.');
+        }
         const piiMatches =
           inputContent.match(/(?:\b0\d{9}\b|[\w.+-]+@[\w.-]+\.\w{2,}|\b\d{12}\b)/g) ?? [];
         const runNum = ++idCounterRef.current;
@@ -394,6 +413,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
 
         if (
           options?.createProposal &&
+          user.role !== 'pi' &&
           (taskType === 'qd402_review' || taskType === 'journal_triage') &&
           options.targetId
         ) {
@@ -575,6 +595,10 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
         const name = String(params.name ?? '');
         const args = (params.arguments as Record<string, unknown> | undefined) ?? {};
         if (name === 'journal.check_coi') {
+          const role = stateRef.current.activeAccount.role;
+          if (role !== 'journal_specialist' && role !== 'journal_manager') {
+            throw new Error('Chỉ Chuyên viên hoặc Quản lý Tạp chí mới được gọi công cụ kiểm tra COI.');
+          }
           const ms = stateRef.current.manuscripts.find(
             (m) => Number(m.id) === Number(args.manuscriptId),
           );
@@ -613,6 +637,12 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
               statusNote: 'Xác thực mô phỏng trong Sandbox.',
             },
           };
+        }
+        if (name === 'qd402.precheck_dry_run') {
+          const role = stateRef.current.activeAccount.role;
+          if (role !== 'research_specialist' && role !== 'research_manager') {
+            throw new Error('Chỉ Chuyên viên hoặc Quản lý KH&CN mới được gọi công cụ kiểm tra thử QĐ 402.');
+          }
         }
         return {
           jsonrpc: '2.0',
@@ -798,9 +828,9 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     const overdueOrSoonProjects = projects.filter(
       (p) => p.daysUntilDeadline <= 10 && p.stage !== 'Lưu trữ' && isActive(p.lifecycleStatus),
     );
-    const stalledManuscripts = manuscripts.filter(
-      (m) => m.step === 6 && m.daysInCurrentStep > 14 && isActive(m.lifecycleStatus),
-    );
+    const stalledManuscripts = manuscripts
+      .filter((m) => m.step === 6 && m.daysInCurrentStep > 14 && isActive(m.lifecycleStatus))
+      .map((m) => ({ ...m, assignedReviewers: [] }));
     const totalConvertedHours = outputs
       .filter((o) => o.status === 'Đã thẩm định')
       .reduce((acc, o) => Math.round((acc + o.convertedHours) * 10) / 10, 0);
@@ -1338,12 +1368,22 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
   ): Promise<boolean> => {
     const target = manuscripts.find((m) => m.id === id);
     if (!target || target.step === 12) return false;
+    if (nextStep === 12) {
+      showToast('[Sandbox] Bước 12 phải thực hiện qua chức năng Cấp DOI & Đồng bộ Chiều 2 của Tổng Biên tập.');
+      return false;
+    }
+    if ((target.step === 9 && nextStep === 10) || (target.step === 10 && nextStep === 9)) {
+      if (!activeAccount.permissions.canApproveJournalPublication) {
+        showToast('[Sandbox] Chỉ Tổng Biên tập mới có quyền duyệt hoặc thu hồi Duyệt đăng số (Bước 10).');
+        return false;
+      }
+    } else if (!activeAccount.permissions.canManageJournalSteps) {
+      showToast('[Sandbox] Thao tác chuyển bước biên tập hằng ngày thuộc Chuyên viên Tạp chí Khoa học.');
+      return false;
+    }
     setManuscripts((prev) =>
       prev.map((m) => (m.id === id ? { ...m, step: nextStep, daysInCurrentStep: 0 } : m)),
     );
-    if (nextStep === 12) {
-      releaseReviewersForManuscript(target.assignedReviewers);
-    }
     pushAudit(
       'Tạp chí 12 bước',
       target.code,
@@ -1927,7 +1967,7 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
             <JournalModuleView
               activeAccount={activeAccount}
               manuscripts={visibleManuscripts}
-              reviewers={reviewers}
+              reviewers={activeAccount.permissions.canViewReviewers ? reviewers : []}
               selectedManuscriptId={selectedManuscriptId}
               onSelectManuscript={setSelectedManuscriptId}
               onCreateManuscript={handleCreateManuscript}

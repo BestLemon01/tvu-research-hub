@@ -122,7 +122,7 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                 .build());
 
         AiProposalEntity proposal = null;
-        if (request.isCreateProposal() && context.proposalTargetId() != null) {
+        if (request.isCreateProposal() && context.proposalTargetId() != null && current.getRole() != UserRole.PI) {
             proposal = createDryRunProposal(taskType, savedRun.getId(), context, validated, current.getUsername());
         }
         realtimeEventService.publishAfterCommit(
@@ -162,7 +162,10 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
 
         switch (taskType) {
             case QD402_REVIEW -> {
-                if (targetId == null || !ModuleAccess.canReadProjects(current.getRole())) {
+                if (!ModuleAccess.canReadProjects(current.getRole())) {
+                    throw new AccessDeniedException("Vai trò hiện tại không có quyền xem kết quả AI của Phân hệ Đề tài KH&CN.");
+                }
+                if (targetId == null) {
                     return null;
                 }
                 ResearchProjectEntity project = projectRepository.findByIdAndDeletedFalse(targetId)
@@ -174,6 +177,9 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                 recordCode = project.getCode();
             }
             case JOURNAL_TRIAGE -> {
+                if (!ModuleAccess.canReadJournal(current.getRole())) {
+                    throw new AccessDeniedException("Vai trò hiện tại không có quyền xem kết quả AI của Phân hệ Tạp chí Khoa học.");
+                }
                 if (targetId == null) {
                     return null;
                 }
@@ -185,10 +191,6 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                     }
                     // Double-blind protection: PI only sees their own pre-submission AI triage, never editorial reviewer recommendations.
                     restrictToOwnRuns = true;
-                } else if (current.getRole() != UserRole.JOURNAL_SPECIALIST
-                        && current.getRole() != UserRole.JOURNAL_MANAGER
-                        && current.getRole() != UserRole.EXECUTIVE_BOARD) {
-                    return null;
                 }
                 recordCode = ms.getCode();
             }
@@ -199,10 +201,8 @@ public class AiOrchestratorServiceImpl implements IAiOrchestratorService {
                 recordCode = "EXEC-DASHBOARD";
             }
             case QD287_HEMIS -> {
-                if (current.getRole() == UserRole.JOURNAL_SPECIALIST
-                        || current.getRole() == UserRole.JOURNAL_MANAGER
-                        || current.getRole() == UserRole.SYSTEM_ADMIN) {
-                    return null;
+                if (!ModuleAccess.canReadProjects(current.getRole())) {
+                    throw new AccessDeniedException("Vai trò hiện tại không có quyền xem kết quả AI của Phân hệ QĐ 287 & HEMIS.");
                 }
                 if (current.getRole() == UserRole.PI) {
                     restrictToOwnRuns = true;

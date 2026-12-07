@@ -212,13 +212,9 @@ public class JournalServiceImpl implements IJournalService {
         validateStepTransition(currentStep, targetStep);
 
         UserRole currentRole = SecurityUtils.currentUser().getRole();
-        if (currentStep == 9 && targetStep == 10) {
+        if ((currentStep == 9 && targetStep == 10) || (currentStep == 10 && targetStep == 9)) {
             if (currentRole != UserRole.JOURNAL_MANAGER) {
-                throw new AccessDeniedException("Chỉ Quản lý Tạp chí (Tổng Biên tập) mới có quyền phê duyệt Duyệt đăng số (Bước 10).");
-            }
-        } else if (currentStep >= 10 && targetStep >= 10) {
-            if (currentRole != UserRole.JOURNAL_SPECIALIST && currentRole != UserRole.JOURNAL_MANAGER) {
-                throw new AccessDeniedException("Không có quyền thao tác bước biên tập dàn trang.");
+                throw new AccessDeniedException("Chỉ Quản lý Tạp chí (Tổng Biên tập) mới có quyền phê duyệt hoặc thu hồi Duyệt đăng số (Bước 10).");
             }
         } else {
             if (currentRole != UserRole.JOURNAL_SPECIALIST) {
@@ -677,19 +673,18 @@ public class JournalServiceImpl implements IJournalService {
         if (current == 12) {
             throw new BusinessRuleException("Bản thảo đã xuất bản ở Bước 12, không thể chuyển hoặc lùi bước.");
         }
-        if (target == current + 1) {
-            return;
+        boolean validAdjacent = target == current + 1
+                || target == current - 1
+                || ((current == 7 || current == 9) && target == 8);
+        if (!validAdjacent) {
+            throw new BusinessRuleException(
+                    "Không được nhảy cóc quy trình Tòa soạn từ Bước " + current + " sang Bước " + target
+                            + ". Chỉ cho phép tiến 1 bước hoặc lùi về bước chỉnh sửa."
+            );
         }
-        if (target == current - 1) {
-            return;
+        if (target == 12) {
+            throw new BusinessRuleException("Bước 12 (Xuất bản & Cấp DOI) phải thực hiện qua chức năng Cấp DOI & Đồng bộ Chiều 2 của Tổng Biên tập.");
         }
-        if ((current == 7 || current == 9) && target == 8) {
-            return;
-        }
-        throw new BusinessRuleException(
-                "Không được nhảy cóc quy trình Tòa soạn từ Bước " + current + " sang Bước " + target
-                        + ". Chỉ cho phép tiến 1 bước hoặc lùi về bước chỉnh sửa."
-        );
     }
 
     private void releaseAssignedReviewers(JournalManuscriptEntity ms) {

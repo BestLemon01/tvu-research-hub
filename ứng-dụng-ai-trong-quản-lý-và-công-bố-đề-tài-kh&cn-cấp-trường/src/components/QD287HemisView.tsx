@@ -851,7 +851,7 @@ export function QD287HemisView({
           modelDisplayName={aiResult?.modelDisplayName ?? null}
           piiMaskedCount={aiResult?.piiMaskedCount ?? 0}
           promptInjectionDetected={aiResult?.promptInjectionDetected ?? false}
-          onRetry={() => void handleRunAIQD287()}
+          onRetry={canRunQd287AI ? () => void handleRunAIQD287() : undefined}
           emptyDescription='Chưa có bản đối soát nào. Nhấn "Chạy đối soát AI" ở trên để kiểm tra minh chứng trước khi xuất CSV'
         />
       </div>

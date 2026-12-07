@@ -40,7 +40,7 @@ public class DashboardServiceImpl implements IDashboardService {
                 .map(ResearchProjectResponse::from)
                 .toList();
         List<JournalManuscriptResponse> manuscripts = manuscriptRepository.findAllByDeletedFalseOrderByIdDesc().stream()
-                .map(JournalManuscriptResponse::from)
+                .map(m -> JournalManuscriptResponse.from(m, false))
                 .toList();
         List<ResearchOutputEntity> outputs = outputRepository.findAllByDeletedFalseOrderByIdDesc();
 

@@ -358,7 +358,7 @@ export function ExecutiveDashboardView({
                       }}
                       className="btn-secondary btn-sm"
                     >
-                      Xét duyệt
+                      {activeAccount.permissions.canApproveProjectStage ? 'Xét duyệt' : 'Xem hồ sơ'}
                     </button>
                   </div>
                 </div>
@@ -446,7 +446,10 @@ export function ExecutiveDashboardView({
                       }}
                       className="btn-secondary btn-sm"
                     >
-                      Xử lý bài báo
+                      {activeAccount.permissions.canManageJournalSteps ||
+                      activeAccount.permissions.canApproveJournalPublication
+                        ? 'Xử lý bài báo'
+                        : 'Xem bài báo'}
                     </button>
                   </div>
                 </div>
@@ -468,9 +471,7 @@ export function ExecutiveDashboardView({
             </p>
           </div>
           {!activeAccount.permissions.canRunExecutiveAI && (
-            <span className="text-[13px] text-[var(--muted)]">
-              Dành cho Ban Giám hiệu và Quản lý KH&amp;CN (Trưởng phòng KH,CN&amp;ĐMST).
-            </span>
+            <span className="text-[13px] text-[var(--muted)]">Dành riêng cho Ban Giám hiệu.</span>
           )}
         </div>
 

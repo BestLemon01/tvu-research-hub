@@ -182,8 +182,8 @@ public class AttachmentServiceImpl implements IAttachmentService {
                     if (project.getStage() == Qd402Stage.LUU_TRU) {
                         throw new BusinessRuleException("Đề tài đã Lưu trữ, không thể thêm/xóa tệp minh chứng.");
                     }
-                    if (isPi && project.getStage().getOrder() >= Qd402Stage.NGHIEM_THU.getOrder()) {
-                        throw new BusinessRuleException("Đề tài đã ở giai đoạn " + project.getStage().getLabel() + ", chủ nhiệm không thể thay đổi tệp minh chứng.");
+                    if (isPi && project.getStage() == Qd402Stage.NGHIEM_THU) {
+                        throw new BusinessRuleException("Đề tài đang ở giai đoạn " + project.getStage().getLabel() + ", chủ nhiệm không thể thay đổi tệp minh chứng.");
                     }
                 }
                 yield project.getCode();

@@ -393,7 +393,7 @@ export function QD402ModuleView({
     try {
       const res = await runAIAnalysis('qd402_review', text, {
         targetId,
-        createProposal: true,
+        createProposal: activeAccount.role !== 'pi',
         signal: controller.signal,
       });
       setAiResult(res);
@@ -1447,24 +1447,27 @@ export function QD402ModuleView({
                           <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
                             {dossierInput.length.toLocaleString('vi-VN')} / 120.000 ký tự
                           </span>
-                          <label className="btn-secondary btn-sm">
-                            <FileUp className="w-3.5 h-3.5" />
-                            <span>
-                              {isUploading ? 'Đang trích xuất...' : 'Trích xuất .docx / .pdf'}
-                            </span>
-                            <input
-                              type="file"
-                              accept=".docx,.pdf,.txt,.md,.csv"
-                              onChange={(e) => void handleFileUpload(e)}
-                              className="sr-only"
-                            />
-                          </label>
+                          {canEditDossier && (
+                            <label className="btn-secondary btn-sm">
+                              <FileUp className="w-3.5 h-3.5" />
+                              <span>
+                                {isUploading ? 'Đang trích xuất...' : 'Trích xuất .docx / .pdf'}
+                              </span>
+                              <input
+                                type="file"
+                                accept=".docx,.pdf,.txt,.md,.csv"
+                                onChange={(e) => void handleFileUpload(e)}
+                                className="sr-only"
+                              />
+                            </label>
+                          )}
                         </div>
                       </div>
 
                       <textarea
                         rows={10}
                         maxLength={120000}
+                        readOnly={!canEditDossier}
                         value={dossierInput}
                         onChange={(e) => setDossierInput(e.target.value)}
                         className="field-input font-mono text-[13px] leading-relaxed bg-[var(--g-main)]/60 focus:bg-white"
@@ -1483,16 +1486,18 @@ export function QD402ModuleView({
                             <span>{savingDossier ? 'Đang lưu...' : 'Lưu thay đổi'}</span>
                           </button>
                         )}
-                        <button
-                          type="button"
-                          onClick={() => void handleRunAIReview()}
-                          disabled={isAnalyzing || !dossierInput.trim()}
-                          className="btn-primary"
-                        >
-                          <span>
-                            {isAnalyzing ? 'Đang rà soát QĐ 402...' : 'Rà soát hồ sơ bằng AI'}
-                          </span>
-                        </button>
+                        {canRunQd402AI && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRunAIReview()}
+                            disabled={isAnalyzing || !dossierInput.trim()}
+                            className="btn-primary"
+                          >
+                            <span>
+                              {isAnalyzing ? 'Đang rà soát QĐ 402...' : 'Rà soát hồ sơ bằng AI'}
+                            </span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -1549,7 +1554,7 @@ export function QD402ModuleView({
                       )}
                       onConfirmProposal={onConfirmProposal}
                       onRejectProposal={onRejectProposal}
-                      onRetry={() => void handleRunAIReview()}
+                      onRetry={canRunQd402AI ? () => void handleRunAIReview() : undefined}
                       emptyDescription="Chưa có kết quả rà soát AI cho hồ sơ này. Chọn Chạy rà soát AI ở trên để kiểm tra 07 thành phần QĐ 402."
                     />
                   </div>

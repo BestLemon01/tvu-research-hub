@@ -306,20 +306,14 @@ export function JournalModuleView({
       (activeAccount.role === 'pi' && selectedMs!.step < 10));
 
   const canTransitionStep = (currentStep: number, targetStep: number): boolean => {
-    if (isClosed || currentStep >= 12) return false;
+    if (isClosed || currentStep >= 12 || targetStep >= 12) return false;
     const validJump =
       targetStep === currentStep + 1 ||
       targetStep === currentStep - 1 ||
       ((currentStep === 7 || currentStep === 9) && targetStep === 8);
     if (!validJump) return false;
-    if (currentStep === 9 && targetStep === 10) {
+    if ((currentStep === 9 && targetStep === 10) || (currentStep === 10 && targetStep === 9)) {
       return Boolean(activeAccount.permissions.canApproveJournalPublication);
-    }
-    if (currentStep >= 10 && targetStep >= 10) {
-      return Boolean(
-        activeAccount.permissions.canManageJournalSteps ||
-          activeAccount.permissions.canApproveJournalPublication,
-      );
     }
     return Boolean(activeAccount.permissions.canManageJournalSteps);
   };
@@ -427,7 +421,7 @@ export function JournalModuleView({
     try {
       const res = await runAIAnalysis('journal_triage', manuscriptInput.trim(), {
         targetId: selectedMs?.id,
-        createProposal: true,
+        createProposal: activeAccount.role !== 'pi',
         signal: controller.signal,
       });
       setAiResult(res);
@@ -1339,7 +1333,7 @@ export function JournalModuleView({
                     {/* TAB 2: PEER REVIEW & AUTHOR REVISION */}
                     {activeTab === 'review' && (
                       <>
-                        {activeAccount.role === 'pi' ? (
+                        {!activeAccount.permissions.canViewReviewers ? (
                           <div className="space-y-5">
                             <div className="callout-ledger">
                               Quy trình phản biện kín hai chiều — danh tính chuyên gia phản biện được
@@ -1371,7 +1365,8 @@ export function JournalModuleView({
                             </div>
 
                             {/* Author Step-8 Revision Submission */}
-                            {selectedMs.step === 8 &&
+                            {activeAccount.role === 'pi' &&
+                              selectedMs.step === 8 &&
                               !isClosed &&
                               selectedMs.ownerUsername === activeAccount.username && (
                                 <form
@@ -1810,24 +1805,27 @@ export function JournalModuleView({
                               <span className="text-[13px] font-mono tabular-nums text-[var(--muted)]">
                                 {manuscriptInput.length.toLocaleString('vi-VN')} / 120.000 ký tự
                               </span>
-                              <label className="btn-secondary btn-sm">
-                                <FileUp className="w-3.5 h-3.5" />
-                                <span>
-                                  {isUploading ? 'Đang trích xuất...' : 'Trích xuất .docx / .pdf'}
-                                </span>
-                                <input
-                                  type="file"
-                                  accept=".docx,.pdf,.txt,.md"
-                                  onChange={(e) => void handleFileUpload(e)}
-                                  className="sr-only"
-                                />
-                              </label>
+                              {canEditManuscript && (
+                                <label className="btn-secondary btn-sm">
+                                  <FileUp className="w-3.5 h-3.5" />
+                                  <span>
+                                    {isUploading ? 'Đang trích xuất...' : 'Trích xuất .docx / .pdf'}
+                                  </span>
+                                  <input
+                                    type="file"
+                                    accept=".docx,.pdf,.txt,.md"
+                                    onChange={(e) => void handleFileUpload(e)}
+                                    className="sr-only"
+                                  />
+                                </label>
+                              )}
                             </div>
                           </div>
 
                           <textarea
                             rows={8}
                             maxLength={120000}
+                            readOnly={!canEditManuscript}
                             value={manuscriptInput}
                             onChange={(e) => setManuscriptInput(e.target.value)}
                             className="field-input font-mono text-[13px] leading-relaxed bg-[var(--g-main)]/60 focus:bg-white"
@@ -1887,7 +1885,7 @@ export function JournalModuleView({
                           )}
                           onConfirmProposal={onConfirmProposal}
                           onRejectProposal={onRejectProposal}
-                          onRetry={() => void handleRunAITriage()}
+                          onRetry={canRunJournalAI ? () => void handleRunAITriage() : undefined}
                           emptyDescription="Chưa có báo cáo sơ loại AI cho bản thảo này. Chọn Sơ loại & gợi ý phản biện AI ở trên để phân tích."
                         />
                       </div>

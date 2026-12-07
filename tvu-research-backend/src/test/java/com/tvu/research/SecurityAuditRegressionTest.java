@@ -386,4 +386,117 @@ class SecurityAuditRegressionTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.status").value(404));
     }
+
+    @Test
+    @DisplayName("Should enforce Journal Step 10/11/12 role-split: block /step->12 bypass, block Specialist 10->9 revert, block Manager 10->11")
+    void testJournalStepRoleSplitAndStep12Guard() throws Exception {
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jmToken = loginAs("mai.dtt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+
+        var ms = manuscriptRepository.findByCodeIgnoreCaseAndDeletedFalse("MS-2026-014").orElseThrow();
+        ms.setStep(10);
+        manuscriptRepository.saveAndFlush(ms);
+
+        // Specialist cannot revert Manager's Step 10 approval back to Step 9
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":9}"))
+                .andExpect(status().isForbidden());
+
+        // Manager cannot perform daily layout step 10 -> 11
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":11}"))
+                .andExpect(status().isForbidden());
+
+        // Manager CAN revert own Step 10 -> 9, and re-approve 9 -> 10
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":9}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.step").value(9));
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":10}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.step").value(10));
+
+        // Specialist moves 10 -> 11 (layout), then MUST be blocked from jumping 11 -> 12 via /step
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":11}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.step").value(11));
+
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jsToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":12}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(patch("/api/v1/manuscripts/" + ms.getId() + "/step")
+                        .header("Authorization", "Bearer " + jmToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nextStep\":12}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    @DisplayName("Should hide reviewer identities in Executive Dashboard stalledManuscripts and block cross-unit AI/MCP probes")
+    void testExecutiveDoubleBlindDashboardAndAiMcpGuards() throws Exception {
+        String execToken = loginAs("oanh.nh", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String rsToken = loginAs("chuyenvien.khcn", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String jsToken = loginAs("chuyenvien.tapchi", DataInitializer.DEFAULT_DEMO_PASSWORD);
+        String piToken = loginAs("nghi.nt", DataInitializer.DEFAULT_DEMO_PASSWORD);
+
+        // Executive Dashboard must never expose assignedReviewers on stalled manuscripts
+        MvcResult dashRes = mockMvc.perform(get("/api/v1/dashboard/summary")
+                        .header("Authorization", "Bearer " + execToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode stalled = objectMapper.readTree(dashRes.getResponse().getContentAsString())
+                .path("data").path("stalledManuscripts");
+        assertTrue(stalled.isArray() && !stalled.isEmpty(), "Seed should include at least one stalled manuscript");
+        for (JsonNode m : stalled) {
+            assertTrue(m.path("assignedReviewers").isEmpty(), "Executive dashboard must mask reviewer identities");
+        }
+
+        // Cross-unit GET /api/v1/ai/runs/latest must return 403 immediately (no ID existence oracle)
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "journal_triage")
+                        .param("targetId", "999999")
+                        .header("Authorization", "Bearer " + rsToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "qd402_review")
+                        .param("targetId", "999999")
+                        .header("Authorization", "Bearer " + jsToken))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/v1/ai/runs/latest")
+                        .param("taskType", "qd287_hemis")
+                        .header("Authorization", "Bearer " + jsToken))
+                .andExpect(status().isForbidden());
+
+        // MCP qd402.precheck_dry_run must block PI and EXECUTIVE_BOARD
+        ResearchProjectEntity ownProject = projectRepository.findAllByDeletedFalseOrderByIdDesc().stream()
+                .filter(p -> "nghi.nt".equalsIgnoreCase(p.getOwnerUsername()))
+                .findFirst().orElseThrow();
+        String mcpBody = "{\"jsonrpc\":\"2.0\",\"id\":9,\"method\":\"tools/call\",\"params\":{\"name\":\"qd402.precheck_dry_run\",\"arguments\":{\"projectId\":"
+                + ownProject.getId() + "}}}";
+        mockMvc.perform(post("/api/v1/mcp")
+                        .header("Authorization", "Bearer " + piToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mcpBody))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/v1/mcp")
+                        .header("Authorization", "Bearer " + execToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(mcpBody))
+                .andExpect(status().isForbidden());
+    }
 }
