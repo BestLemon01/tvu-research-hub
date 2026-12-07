@@ -108,11 +108,106 @@ function neutralizeCsv(val: string | number): string {
   return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
-export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
-  const initial = useMemo(() => createInitialSandboxState(), []);
+const SANDBOX_STATE_STORAGE_KEY = 'tvu_research_sandbox_state_v1';
 
-  const [activeAccount, setActiveAccount] = useState<SimulatedAccount>(SANDBOX_ACCOUNTS[0]);
-  const [activeNav, setActiveNav] = useState<ActiveNavSection>('dashboard');
+interface PersistedSandboxState {
+  version: 1;
+  activeRole: UserRoleKey;
+  activeNav: ActiveNavSection;
+  projects: ResearchProject[];
+  manuscripts: JournalManuscript[];
+  reviewers: ReviewerProfile[];
+  outputs: ResearchOutputRecord[];
+  auditLogs: HumanDecisionLog[];
+  aiRuns: AiRunRecord[];
+  aiProposals: AiProposalRecord[];
+  sandboxUsers: AdminUserRecord[];
+  selectedProjectId: string;
+  selectedManuscriptId: string;
+  idCounter: number;
+}
+
+function loadInitialSandboxBundle() {
+  const fresh = createInitialSandboxState();
+  const defaultAccount = SANDBOX_ACCOUNTS[0];
+  const fallback = {
+    activeAccount: defaultAccount,
+    activeNav: defaultAccount.defaultNav as ActiveNavSection,
+    projects: fresh.projects,
+    manuscripts: fresh.manuscripts,
+    reviewers: fresh.reviewers,
+    outputs: fresh.outputs,
+    auditLogs: fresh.auditLogs,
+    aiRuns: fresh.aiRuns,
+    aiProposals: fresh.aiProposals,
+    sandboxUsers: createInitialSandboxUsers(),
+    selectedProjectId: fresh.projects[0]?.id ?? '',
+    selectedManuscriptId: fresh.manuscripts[0]?.id ?? '',
+    idCounter: 1000,
+  };
+
+  try {
+    const raw = window.localStorage.getItem(SANDBOX_STATE_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PersistedSandboxState>;
+    if (
+      !parsed ||
+      parsed.version !== 1 ||
+      !Array.isArray(parsed.projects) ||
+      !Array.isArray(parsed.manuscripts) ||
+      !Array.isArray(parsed.reviewers) ||
+      !Array.isArray(parsed.outputs) ||
+      !Array.isArray(parsed.auditLogs) ||
+      !Array.isArray(parsed.aiRuns) ||
+      !Array.isArray(parsed.aiProposals) ||
+      !Array.isArray(parsed.sandboxUsers)
+    ) {
+      return fallback;
+    }
+
+    const resolvedAccount =
+      SANDBOX_ACCOUNTS.find((a) => a.role === parsed.activeRole) ?? defaultAccount;
+    const resolvedNav: ActiveNavSection =
+      parsed.activeNav && resolvedAccount.allowedNavs.includes(parsed.activeNav)
+        ? parsed.activeNav
+        : resolvedAccount.defaultNav;
+    const resolvedSelectedProjectId =
+      typeof parsed.selectedProjectId === 'string' &&
+      parsed.projects.some((p) => p.id === parsed.selectedProjectId)
+        ? parsed.selectedProjectId
+        : (parsed.projects[0]?.id ?? '');
+    const resolvedSelectedManuscriptId =
+      typeof parsed.selectedManuscriptId === 'string' &&
+      parsed.manuscripts.some((m) => m.id === parsed.selectedManuscriptId)
+        ? parsed.selectedManuscriptId
+        : (parsed.manuscripts[0]?.id ?? '');
+
+    return {
+      activeAccount: resolvedAccount,
+      activeNav: resolvedNav,
+      projects: parsed.projects,
+      manuscripts: parsed.manuscripts,
+      reviewers: parsed.reviewers,
+      outputs: parsed.outputs,
+      auditLogs: parsed.auditLogs,
+      aiRuns: parsed.aiRuns,
+      aiProposals: parsed.aiProposals,
+      sandboxUsers: parsed.sandboxUsers,
+      selectedProjectId: resolvedSelectedProjectId,
+      selectedManuscriptId: resolvedSelectedManuscriptId,
+      idCounter:
+        typeof parsed.idCounter === 'number' && parsed.idCounter >= 1000 ? parsed.idCounter : 1000,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
+  const initial = useMemo(() => loadInitialSandboxBundle(), []);
+
+  const [activeAccount, setActiveAccount] = useState<SimulatedAccount>(initial.activeAccount);
+  const [activeNav, setActiveNav] = useState<ActiveNavSection>(initial.activeNav);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -123,20 +218,18 @@ export default function SandboxWorkspace({ onExit }: SandboxWorkspaceProps) {
   const [auditLogs, setAuditLogs] = useState<HumanDecisionLog[]>(initial.auditLogs);
   const [aiRuns, setAiRuns] = useState<AiRunRecord[]>(initial.aiRuns);
   const [aiProposals, setAiProposals] = useState<AiProposalRecord[]>(initial.aiProposals);
-  const [sandboxUsers, setSandboxUsers] = useState<AdminUserRecord[]>(() =>
-    createInitialSandboxUsers(),
-  );
+  const [sandboxUsers, setSandboxUsers] = useState<AdminUserRecord[]>(initial.sandboxUsers);
 
-  const [selectedProjectId, setSelectedProjectId] = useState<string>(initial.projects[0]?.id ?? '');
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(initial.selectedProjectId);
   const [selectedManuscriptId, setSelectedManuscriptId] = useState<string>(
-    initial.manuscripts[0]?.id ?? '',
+    initial.selectedManuscriptId,
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [demoTourActive, setDemoTourActive] = useState(false);
   const [demoStepIdx, setDemoStepIdx] = useState(0);
 
-  const idCounterRef = useRef(1000);
+  const idCounterRef = useRef(initial.idCounter);
   const nextId = () => String(++idCounterRef.current);
   const sandboxAttachmentsRef = useRef<Map<string, { meta: AttachmentRecord; blob: Blob }>>(
     new Map(),
@@ -767,7 +860,49 @@ Bản thảo **${targetMs?.titleVi ?? recordCode}** giải quyết vấn đề t
     [switchSandboxRole],
   );
 
+  useEffect(() => {
+    try {
+      const snapshot: PersistedSandboxState = {
+        version: 1,
+        activeRole: activeAccount.role,
+        activeNav,
+        projects,
+        manuscripts,
+        reviewers,
+        outputs,
+        auditLogs,
+        aiRuns,
+        aiProposals,
+        sandboxUsers,
+        selectedProjectId,
+        selectedManuscriptId,
+        idCounter: idCounterRef.current,
+      };
+      window.localStorage.setItem(SANDBOX_STATE_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // ignore storage quota or privacy-mode errors
+    }
+  }, [
+    activeAccount.role,
+    activeNav,
+    projects,
+    manuscripts,
+    reviewers,
+    outputs,
+    auditLogs,
+    aiRuns,
+    aiProposals,
+    sandboxUsers,
+    selectedProjectId,
+    selectedManuscriptId,
+  ]);
+
   const handleResetSandbox = () => {
+    try {
+      window.localStorage.removeItem(SANDBOX_STATE_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
     const fresh = createInitialSandboxState();
     setProjects(fresh.projects);
     setManuscripts(fresh.manuscripts);

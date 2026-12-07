@@ -89,10 +89,36 @@ const NAV_ITEMS: Array<{
   },
 ];
 
+const SANDBOX_MODE_STORAGE_KEY = 'tvu_research_sandbox_mode_v1';
+
 export default function App() {
   const [authChecking, setAuthChecking] = useState(true);
-  const [sandboxMode, setSandboxMode] = useState(false);
+  const [sandboxMode, setSandboxMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(SANDBOX_MODE_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
   const [activeAccount, setActiveAccount] = useState<SimulatedAccount | null>(null);
+
+  const enterSandbox = useCallback(() => {
+    try {
+      window.localStorage.setItem(SANDBOX_MODE_STORAGE_KEY, '1');
+    } catch {
+      // ignore storage errors
+    }
+    setSandboxMode(true);
+  }, []);
+
+  const exitSandbox = useCallback(() => {
+    try {
+      window.localStorage.removeItem(SANDBOX_MODE_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setSandboxMode(false);
+  }, []);
 
   const [activeNav, setActiveNav] = useState<ActiveNavSection>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -704,7 +730,7 @@ export default function App() {
           </div>
         }
       >
-        <SandboxWorkspace onExit={() => setSandboxMode(false)} />
+        <SandboxWorkspace onExit={exitSandbox} />
       </Suspense>
     );
   }
@@ -721,7 +747,7 @@ export default function App() {
     return (
       <LoginView
         onAuthenticated={(user) => void handleAuthenticated(user)}
-        onEnterSandbox={() => setSandboxMode(true)}
+        onEnterSandbox={enterSandbox}
       />
     );
   }
