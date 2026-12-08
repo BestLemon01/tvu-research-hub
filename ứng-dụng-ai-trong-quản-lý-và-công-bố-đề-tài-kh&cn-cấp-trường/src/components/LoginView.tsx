@@ -137,7 +137,7 @@ export function LoginView({ sessionNotice, onAuthenticated, onEnterSandbox }: Lo
               <button
                 type="button"
                 onClick={onEnterSandbox}
-                className="btn-sandbox-dark"
+                className="btn-primary font-bold"
                 title="Mở môi trường dùng thử độc lập với dữ liệu mẫu"
               >
                 <span>Môi trường trải nghiệm</span>
