@@ -2,6 +2,7 @@
 
 @theme {
   --font-display: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-hero: "Be Vietnam Pro", "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 }
@@ -93,6 +94,13 @@
     letter-spacing: -0.022em;
     line-height: 1.14;
     font-optical-sizing: auto;
+  }
+
+  .font-hero-bold {
+    font-family: var(--font-hero);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
   }
 
   #workspace-main [data-enter]:has(> div > h1),
@@ -243,6 +251,35 @@
   .btn-secondary:disabled {
     opacity: 0.45;
     cursor: not-allowed;
+  }
+
+  .btn-sandbox-dark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: var(--r-btn);
+    border: 1px solid var(--brand-800);
+    background-color: var(--brand-800);
+    color: #FFFFFF;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(23, 54, 90, 0.22);
+  }
+
+  .btn-sandbox-dark:hover:not(:disabled) {
+    background-color: var(--brand-900);
+    border-color: var(--brand-900);
+    transform: translateY(-1px);
+  }
+
+  .btn-sandbox-dark:active:not(:disabled) {
+    transform: translateY(0) scale(0.99);
   }
 
   .btn-sm {
@@ -444,6 +481,7 @@
 
   .btn-primary:hover .m-arrow,
   .btn-secondary:hover .m-arrow,
+  .btn-sandbox-dark:hover .m-arrow,
   .link-draw:hover .m-arrow {
     transform: translateX(3px);
   }

@@ -15,7 +15,7 @@ function ArrowGlyph() {
       viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.8"
       aria-hidden="true"
     >
       <path d="M3 8h10M9.5 4.5L13 8l-3.5 3.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -98,24 +98,24 @@ export function LoginView({ sessionNotice, onAuthenticated, onEnterSandbox }: Lo
         <div className="wrap-hero h-full flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <svg
-              width="20"
-              height="20"
+              width="22"
+              height="22"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.6"
+              strokeWidth="1.9"
               aria-hidden="true"
               className="shrink-0 text-[var(--ink)]"
             >
               <path d="M3.5 6.5C3.5 5.67 4.17 5 5 5h6.5v14H5c-.83 0-1.5-.67-1.5-1.5v-11Z" />
               <path d="M20.5 6.5C20.5 5.67 19.83 5 19 5h-6.5v14H19c.83 0 1.5-.67 1.5-1.5v-11Z" />
             </svg>
-            <div className="truncate text-[15px]">
-              <span className="font-medium text-[var(--ink)] sm:hidden">ĐH Trưng Vương</span>
-              <span className="hidden sm:inline font-medium text-[var(--ink)]">
+            <div className="truncate text-[17px] leading-snug">
+              <span className="font-bold text-[var(--ink)] sm:hidden">ĐH Trưng Vương</span>
+              <span className="hidden sm:inline font-bold text-[var(--ink)]">
                 Trường Đại học Trưng Vương
               </span>
-              <span className="hidden md:inline text-[14px] text-[var(--muted)]">
+              <span className="hidden md:inline text-[16px] font-medium text-[#2F3E52]">
                 {' '}
                 · Phòng KH,CN&ĐMST &amp; Tạp chí Khoa học
               </span>
@@ -137,7 +137,7 @@ export function LoginView({ sessionNotice, onAuthenticated, onEnterSandbox }: Lo
               <button
                 type="button"
                 onClick={onEnterSandbox}
-                className="btn-secondary"
+                className="btn-sandbox-dark"
                 title="Mở môi trường dùng thử độc lập với dữ liệu mẫu"
               >
                 <span>Môi trường trải nghiệm</span>
@@ -156,13 +156,9 @@ export function LoginView({ sessionNotice, onAuthenticated, onEnterSandbox }: Lo
               <p className="text-[14px] text-[var(--muted)] mb-3">
                 Cổng nghiệp vụ nghiên cứu &amp; xuất bản nội bộ
               </p>
-              <h1 className="font-editorial text-[24px] sm:text-[30px] leading-[1.25] text-[var(--ink)]">
+              <h1 className="font-hero-bold text-[23px] sm:text-[28px] text-[var(--ink)]">
                 QUẢN LÝ VÀ CÔNG BỐ ĐỀ TÀI KHOA HỌC, CÔNG NGHỆ CẤP TRƯỜNG TẠI TRƯỜNG ĐẠI HỌC TRƯNG VƯƠNG
               </h1>
-              <p className="mt-3 text-[16px] leading-[1.55] text-[var(--ink)]">
-                Theo dõi 07 giai đoạn QĐ 402, phản biện kín 12 bước Tạp chí Khoa học và thẩm định
-                bảng giờ chuẩn QĐ 287 xuất HEMIS.
-              </p>
 
               <div
                 className="mt-6 border-b border-[var(--line)] flex items-center gap-6"
